@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Last Elevator: Revamp</title>
@@ -35,25 +37,36 @@
   #over { justify-content:center; align-items:center; }
 #over .face { position:absolute; inset:0; background-size:cover; background-position:center; opacity:0; }
 #over.show .face { opacity:1; }
-#over .info { position:relative; text-align:center; padding:26px 34px 30px; }
-#over .info { background: radial-gradient(ellipse at 50% 52%, rgba(0,0,0,.80) 0%, rgba(0,0,0,.55) 52%, rgba(0,0,0,0) 82%); }
-#over .floor { font-size:11px; letter-spacing:.34em; color:#9aa08f; text-transform:uppercase; }
-#over .line { font-family:Georgia,'Times New Roman',serif; font-style:italic; font-size:clamp(26px,3.4vw,44px); color:#efe6d4; margin:6px 0 18px; }
-#over .label { font-size:10px; letter-spacing:.3em; color:#8f9686; text-transform:uppercase; }
-#over .count { font-family:Georgia,serif; font-size:clamp(40px,6vw,72px); color:#efe6d4; line-height:1; margin:4px 0 12px; }
-#over .icons { display:flex; gap:7px; justify-content:center; margin-bottom:20px; }
-#over .icons i { width:11px; height:16px; display:block; border-radius:2px 2px 1px 1px; background:#3a3f36; position:relative; }
-#over .icons i.on { background:#d8cfba; }
-#over .icons i:after { content:''; position:absolute; left:2.5px; top:-4px; width:6px; height:6px; border-radius:50%; background:inherit; }
-#over .row { display:flex; gap:12px; justify-content:center; }
-#over #againBtn, #over #titleBtn { margin-top:0; font:inherit; font-size:12px; letter-spacing:.2em; text-transform:uppercase; padding:12px 26px; color:#e8dcc6; background:linear-gradient(#221a13,#120e0a); border:1px solid #4a3a26; border-radius:2px; cursor:pointer; }
-#over #againBtn:hover, #over #titleBtn:hover { border-color:#8a6a3c; }
-#over { position:fixed; inset:0; z-index:20; display:none; flex-direction:column; align-items:center;
-    justify-content:flex-end; gap:12px; padding-bottom:16vh; background:linear-gradient(to bottom, rgba(0,0,0,.10) 30%, rgba(0,0,0,.55) 78%);
-    opacity:0; transition:opacity .8s ease; }
+#over { position:fixed; inset:0; z-index:20; display:none; flex-direction:column;
+  background:linear-gradient(to bottom, rgba(0,0,0,0) 26%, rgba(0,0,0,.62) 58%, #000 100%);
+  opacity:0; transition:opacity .8s ease; }
   #over.show { display:flex; opacity:1; }
-  #over .big { color:#c2624f; font-size:clamp(14px,1.9vw,22px); letter-spacing:.34em; text-shadow:0 0 26px rgba(200,60,30,.55); }
-  #over .sub { color:#8d8578; font-size:11px; letter-spacing:.26em; }
+  #over .entity { position:absolute; top:-2%; left:50%; width:min(84vh,100vw); height:60%; transform:translateX(-50%);
+    background-size:cover; background-position:center 32%; background-repeat:no-repeat;
+    filter:blur(7px) saturate(.70) sepia(.40) brightness(.88); opacity:.95; }
+  #over .wrap { position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column;
+    align-items:center; padding:26px 18px 26px; box-sizing:border-box; }
+  #over .brand { font-family:'Dancing Script','Brush Script MT','Segoe Script',cursive;
+    font-size:clamp(26px,3.3vw,44px); color:#fff; line-height:1; }
+  #over .info { margin-top:auto; text-align:center; padding-bottom:4px; }
+  #over .floor { font-size:clamp(11px,1.05vw,14px); letter-spacing:.42em; color:#fff; text-transform:uppercase; }
+  #over .line { font-family:'EB Garamond',Georgia,serif; font-size:clamp(30px,4.4vw,56px); color:#fff; margin:10px 0 24px; }
+  #over .label { font-size:clamp(10px,1vw,13px); letter-spacing:.36em; color:#fff; text-transform:uppercase; }
+  #over .count { font-family:Georgia,serif; color:#fff; line-height:1; margin:8px 0 16px; }
+  #over .count span { font-size:clamp(52px,8.4vw,108px); }
+  #over .count em { font-size:clamp(20px,3.1vw,40px); font-style:normal; }
+  #over .icons { display:flex; gap:6px; justify-content:center; margin-bottom:24px; }
+  #over .icons i { width:12px; height:18px; display:block; background:#5c6064; position:relative; border-radius:2px; }
+  #over .icons i:after { content:''; position:absolute; left:3px; top:-6px; width:6px; height:6px; border-radius:50%; background:inherit; }
+  #over .icons i.on { background:#e08a72; }
+  #over .row { display:flex; gap:14px; justify-content:center; }
+  #over button { font-family:'EB Garamond',Georgia,serif; color:#fff; cursor:pointer; border-radius:3px;
+    display:flex; align-items:center; justify-content:center; gap:10px; }
+  #over button.green { background:#2f7d3a; border:2px solid #1e5a27; font-size:clamp(16px,1.8vw,22px); padding:12px 32px; min-width:196px; }
+  #over button.blue { background:#2f6fd0; border:2px solid #63a1f2; font-size:clamp(16px,1.8vw,22px); padding:12px 30px; min-width:176px; }
+  #over .links { display:flex; gap:46px; margin-top:22px; }
+  #over button.link { background:none; border:none; padding:3px 2px; font-size:clamp(13px,1.4vw,18px); }
+  #over button:hover { filter:brightness(1.12); }
   #err { position:fixed; inset:0; z-index:99; display:none; padding:24px; color:#ff8a7a;
     background:#0a0a0b; font-size:13px; line-height:1.5; white-space:pre-wrap; overflow:auto; }
   @media (max-width: 560px) { #closeBtn { width:88px; height:88px; right:16px; bottom:22px; } }
@@ -79,6 +92,7 @@
 #hint { position:fixed; z-index:8; left:50%; transform:translateX(-50%); bottom:14px; color:#6d7568;
   font-size:10.5px; letter-spacing:.20em; text-transform:uppercase; opacity:.75; user-select:none; white-space:nowrap; }
 #hud { display:flex; align-items:center; gap:7px; }
+  body.dying #hud, body.dying #hint, body.dying #closeBtn { opacity:0 !important; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -86,17 +100,21 @@
 <div id="vignette"></div>
 <div id="grain"></div>
 <button id="closeBtn" aria-label="Close the doors"><span class="ring"></span>CLOSE</button>
-<div id="hint">Let people in. Press CLOSE to descend.</div>
+<div id="hint">Only let humans in.</div>
 <div id="hud"><svg width="11" height="15" viewBox="0 0 11 15" aria-hidden="true"><circle cx="5.5" cy="3" r="2.6" fill="#d8cfba"/><path d="M5.5 6.4c3 0 4.6 2.1 4.6 5.1V15H.9V11.5C.9 8.5 2.5 6.4 5.5 6.4z" fill="#d8cfba"/></svg><b id="hudCount">0/15</b></div>
 <div id="over">
-  <div class="face" id="face"></div>
-  <div class="info">
-    <div class="floor" id="endFloor">FLOOR 49</div>
-    <div class="line" id="endLine">You let it in</div>
-    <div class="label">People with you</div>
-    <div class="count" id="endCount">0</div>
-    <div class="icons" id="endIcons"></div>
-    <div class="row"><button id="againBtn">Ride again</button><button id="titleBtn">Title</button></div>
+  <div class="entity" id="face"></div>
+  <div class="wrap">
+    <div class="brand">The Last Elevator</div>
+    <div class="info">
+      <div class="floor" id="endFloor">FLOOR 49</div>
+      <div class="line" id="endLine">You let it in</div>
+      <div class="label">People with you</div>
+      <div class="count"><span id="endCount">0</span><em>/15</em></div>
+      <div class="icons" id="endIcons"></div>
+      <div class="row"><button id="againBtn" class="green">Ride again</button><button id="reviveBtn" class="blue"><svg width="17" height="12" viewBox="0 0 17 12" aria-hidden="true"><rect x="0" y="0" width="11" height="12" rx="1.5" fill="#fff"/><path d="M11.6 5.1l4.6-2.9v7.6l-4.6-2.9z" fill="#fff"/></svg>Revive</button></div>
+      <div class="links"><button id="titleBtn" class="link">Title</button><button id="howBtn2" class="link">How to play</button></div>
+    </div>
   </div>
 </div>
 <div id="start">
@@ -653,7 +671,7 @@ const doorGlassMat = new THREE.MeshPhysicalMaterial({ color:0xc8dae8, roughness:
   transparent:true, opacity:0.055, side:THREE.DoubleSide, depthWrite:false });
 const doorBeadMat = new THREE.MeshStandardMaterial({ color:0x4a4e53, roughness:0.40, metalness:0.85 });
 const LEAF_W = 1.46, LEAF_H = 2.16, LEAF_T = 0.055;
-const WIN_L = 0.15, WIN_R = 0.15, WIN_B = 0.42, WIN_T = 2.02;   // metro door pane: most of the leaf, at standing height
+const WIN_L = 0.22, WIN_R = 0.22, WIN_B = 0.86, WIN_T = 1.94;   // a tall pane in the upper two thirds of each leaf
 function buildLeaf(){
   const g = new THREE.Group();
   const half = LEAF_W/2, gw = LEAF_W - WIN_L - WIN_R, gh = WIN_T - WIN_B;
@@ -721,10 +739,12 @@ panelFace.rotation.y = -Math.PI/2;
 panelFace.position.set(HALL_W/2-0.036, 1.22, 0.62);
 LIFT.add(panelPlate, panelFace);
 const btnGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.014, 18);
-for (let i=0;i<7;i++){
-  const b = new THREE.Mesh(btnGeo, new THREE.MeshStandardMaterial({ color:0x2b2e31, roughness:0.4, metalness:0.6 }));
+for (let i=0;i<6;i++){
+  const lit = i === 5;                                    // the current floor button, lit
+  const b = new THREE.Mesh(btnGeo, new THREE.MeshStandardMaterial({
+    color: lit ? 0xd06a1a : 0x2b2e31, emissive: lit ? 0x8a3a08 : 0x000000, emissiveIntensity: lit ? 1.2 : 0, roughness:0.4, metalness:0.6 }));
   b.rotation.z = Math.PI/2;
-  b.position.set(HALL_W/2-0.045, 1.46 - i*0.072, 0.62);
+  b.position.set(HALL_W/2-0.045, 1.52 - Math.floor(i/2)*0.105, 0.60 + (i%2)*0.055);
   LIFT.add(b);
 }
 const closeKey = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.016, 22), new THREE.MeshStandardMaterial({ color:0x3a2320, emissive:0x612014, emissiveIntensity:0.9, roughness:0.45, metalness:0.5 }));
@@ -880,26 +900,122 @@ trolley.add(ghostFace);
 const carrier = makeCarrier();
 carrier.position.set(0.31, 0.66, 0.06);
 visitor.add(carrier);
+
+// what it puts on the glass: no face, no detail, only bulk, a mouth, hands too long
+function makeGlassHand(sign){
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color:0x0a0b0d, roughness:0.45, metalness:0.04 });
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.135, 0.05), m);
+  g.add(palm);
+  for (let i=0;i<5;i++){
+    const len = i===0 ? 0.20 : i===4 ? 0.125 : 0.24 - Math.abs(i-2)*0.012;
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0155, len, 4, 7), m);
+    f.position.set((i-2)*0.030, 0.072 + len*0.5, 0.006);
+    f.rotation.z = (i-2) * 0.085 * sign;
+    f.rotation.x = -0.09;
+    g.add(f);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return g;
+}
+const glassHandL = makeGlassHand(1);  glassHandL.position.set(-0.205, 0.94, 0.17); glassHandL.rotation.z = 0.20;
+const glassHandR = makeGlassHand(-1); glassHandR.position.set( 0.205, 0.94, 0.17); glassHandR.rotation.z = -0.20;
+const glassMouth = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.36),
+  new THREE.MeshBasicMaterial({ color:0x161616, transparent:true, opacity:0.62, depthWrite:false }));
+glassMouth.position.set(0, 1.50, 0.125);
+for (const o of [glassHandL, glassHandR, glassMouth]){ o.visible = false; visitor.add(o); }
 const floorBox = makeCarrier();          // the same box, set down
 floorBox.visible = false;
 scene.add(floorBox);
 
-function spiralTexture(){                        // a face with its features turned, not a hole and not a lamp
-  const c=cvs(256,256), x=c.getContext('2d');
-  x.clearRect(0,0,256,256);
-  // brow, eyes and mouth in a value just above the head so they read as features up close
-  x.fillStyle='rgba(58,60,56,.95)';
-  x.beginPath(); x.ellipse(96,104,20,12,0.3,0,7); x.fill();
-  x.beginPath(); x.ellipse(160,96,20,12,-0.4,0,7); x.fill();
-  x.beginPath(); x.ellipse(128,150,16,10,0,0,7); x.fill();
-  x.strokeStyle='rgba(58,60,56,.9)'; x.lineWidth=6; x.lineCap='round';
-  x.beginPath(); x.moveTo(74,88); x.quadraticCurveTo(128,66,186,86); x.stroke();          // brow line, wrong
-  x.beginPath(); x.moveTo(104,168); x.quadraticCurveTo(140,186,158,150); x.stroke();      // mouth pulled round
-  x.beginPath();
-  for (let a=0; a<Math.PI*5; a+=0.16){ const r=4+a*5.6; const px=128+Math.cos(a)*r*0.9, py=128+Math.sin(a)*r; a===0?x.moveTo(px,py):x.lineTo(px,py); }
-  x.strokeStyle='rgba(58,60,56,.55)'; x.lineWidth=3; x.stroke();
+function drawBody(x,cx,pale){
+  x.fillStyle = pale ? '#9a9b92' : '#33352f';
+  x.beginPath(); x.ellipse(cx,1215,570,345,0,0,7); x.fill();
+  x.fillStyle = pale ? '#c2c0b4' : '#e2ded3';
+  x.beginPath(); x.ellipse(cx,1090,118,104,0,0,7); x.fill();
+  x.fillStyle = pale ? '#b0aea2' : '#c9a68c';
+  x.fillRect(cx-58,760,116,300);
+  if (!pale){ x.fillStyle='#2a2622'; x.beginPath(); x.moveTo(cx,1078); x.lineTo(cx-38,1215); x.lineTo(cx+38,1215); x.fill(); }
+  if (pale){                                   // tatters at the hem
+    x.fillStyle='#8f9088';
+    for (let n=0;n<26;n++){ const xx=cx-520+Math.random()*1040; const hh=40+Math.random()*150;
+      x.beginPath(); x.moveTo(xx,900); x.lineTo(xx+18,900+hh); x.lineTo(xx+36,900); x.fill(); }
+  }
+}
+function drawHead(x,cx,cy){
+  x.fillStyle='#43301f'; x.beginPath(); x.ellipse(cx,cy-35,278,352,0,0,7); x.fill();     // hair
+  const g=x.createLinearGradient(cx-240,cy-260,cx+240,cy+300);
+  g.addColorStop(0,'#dcb79c'); g.addColorStop(.55,'#c9a086'); g.addColorStop(1,'#a97f67');
+  x.fillStyle=g; x.beginPath(); x.ellipse(cx,cy+20,234,286,0,0,7); x.fill();             // face
+  x.fillStyle='#43301f';                                                                  // fringe
+  x.beginPath(); x.moveTo(cx-244,cy-70); x.quadraticCurveTo(cx,cy-250,cx+244,cy-70);
+  x.quadraticCurveTo(cx+150,cy-18,cx+40,cy-58); x.quadraticCurveTo(cx-110,cy-4,cx-244,cy-70); x.fill();
+  function eye(ex,ey,rx,ry){
+    x.fillStyle='#f0eae2'; x.beginPath(); x.ellipse(ex,ey,rx,ry,0,0,7); x.fill();
+    x.fillStyle='#5b4636'; x.beginPath(); x.ellipse(ex,ey,ry*0.92,ry*0.92,0,0,7); x.fill();
+    x.fillStyle='#100c0a'; x.beginPath(); x.ellipse(ex,ey,ry*0.40,ry*0.44,0,0,7); x.fill();
+    x.fillStyle='rgba(255,255,255,.75)'; x.beginPath(); x.ellipse(ex-ry*0.3,ey-ry*0.35,ry*0.16,ry*0.14,0,0,7); x.fill();
+    x.strokeStyle='#3a2b21'; x.lineWidth=6; x.beginPath(); x.ellipse(ex,ey,rx,ry,0,Math.PI,0); x.stroke();
+  }
+  eye(cx-104,cy-30,58,34); eye(cx+104,cy-30,58,34);
+  x.strokeStyle='#3d2c1f'; x.lineWidth=13; x.lineCap='round';
+  x.beginPath(); x.moveTo(cx-160,cy-98); x.quadraticCurveTo(cx-104,cy-120,cx-48,cy-96); x.stroke();
+  x.beginPath(); x.moveTo(cx+48,cy-96); x.quadraticCurveTo(cx+104,cy-120,cx+160,cy-98); x.stroke();
+  x.strokeStyle='rgba(120,84,62,.5)'; x.lineWidth=9;
+  x.beginPath(); x.moveTo(cx+4,cy+10); x.lineTo(cx-10,cy+96); x.quadraticCurveTo(cx+4,cy+112,cx+22,cy+98); x.stroke();
+}
+function entityFaceTexture(kind, P){    // a human, with one thing wrong at the face
+  const P0 = P || {};
+  const w=1024,h=1024,c=cvs(w,h),x=c.getContext('2d');
+  x.clearRect(0,0,w,h);
+  const cx = 512 + (P0.dx||0), cy = 540 + (P0.dy||0);
+  if (kind === 2){                        // split: covered, featureless, one vertical seam
+    drawBody(x,cx,true);
+    x.fillStyle='#c6c4b8'; x.beginPath(); x.ellipse(cx,cy+30,252,306,0,0,7); x.fill();   // cloth over the head
+    x.fillStyle='rgba(120,118,108,.35)';
+    for(let n=0;n<160;n++){ x.fillRect(cx-250+Math.random()*500, cy-270+Math.random()*600, 3, 3); }
+    x.fillStyle='#050505';
+    x.beginPath(); x.moveTo(cx-34,cy-268); x.quadraticCurveTo(cx-6,cy-300,cx+18,cy-262);
+    x.lineTo(cx+14,cy+250); x.quadraticCurveTo(cx-4,cy+286,cx-26,cy+246); x.closePath(); x.fill();
+    x.fillStyle='rgba(0,0,0,.35)'; x.fillRect(cx-70,cy-240,36,470);
+  } else if (kind === 0){                 // spiral: a flat disc of rings where the face should be
+    drawBody(x,cx,false); drawHead(x,cx,cy);
+    const R=232, g2=x.createRadialGradient(cx,cy+30,10,cx,cy+30,R);
+    g2.addColorStop(0,'#0a0708'); g2.addColorStop(.18,'#3a2f30'); g2.addColorStop(.5,'#c3b0ae'); g2.addColorStop(1,'#b6a3a1');
+    x.fillStyle=g2; x.beginPath(); x.arc(cx,cy+30,R,0,7); x.fill();
+    x.strokeStyle='rgba(84,66,68,.55)'; x.lineWidth=7;
+    for(let n=1;n<13;n++){ x.beginPath(); x.arc(cx,cy+30, 18+n*17, n*0.9, n*0.9+5.4); x.stroke(); }
+    x.fillStyle='#080607'; x.beginPath(); x.arc(cx,cy+30,26,0,7); x.fill();
+    const vg2=x.createRadialGradient(cx,cy+30,R*0.8,cx,cy+30,R*1.25);
+    vg2.addColorStop(0,'rgba(0,0,0,0)'); vg2.addColorStop(1,'rgba(0,0,0,.85)');
+    x.fillStyle=vg2; x.beginPath(); x.arc(cx,cy+30,R*1.3,0,7); x.fill();
+  } else {                                // void mouth: ordinary head, the mouth is a hole
+    drawBody(x,cx,false); drawHead(x,cx,cy);
+    const vt = cy+150+(P0.mouthY||0), vb = cy+640, vw = 108*(P0.mouthW||1);
+    x.fillStyle='#040404';
+    x.beginPath();
+    x.moveTo(cx-vw*0.80, vt+46);
+    x.quadraticCurveTo(cx-vw*0.98, vt-14, cx-vw*0.46, vt-24);
+    x.quadraticCurveTo(cx, vt-46, cx+vw*0.46, vt-24);
+    x.quadraticCurveTo(cx+vw*0.98, vt-14, cx+vw*0.80, vt+46);
+    x.lineTo(cx+vw*0.62, vb);
+    x.quadraticCurveTo(cx, vb+26, cx-vw*0.62, vb);
+    x.closePath(); x.fill();
+    x.fillStyle='rgba(202,194,176,.42)';
+    for(let n=0;n<8;n++){ const yy = vt+40+n*30, sp = vw*0.72-n*2.2;
+      x.beginPath(); x.ellipse(cx-sp, yy, 10, 15, 0.1, 0, 7); x.fill();
+      x.beginPath(); x.ellipse(cx+sp, yy+9, 10, 15, -0.1, 0, 7); x.fill(); }
+    const vg = x.createLinearGradient(cx-vw,0,cx+vw,0);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(.5,'rgba(0,0,0,.85)'); vg.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=vg; x.fillRect(cx-vw,vt-60,vw*2,700);
+  }
+  for(let n=0;n<800;n++){ x.fillStyle='rgba(0,0,0,'+(Math.random()*0.10)+')';
+    x.fillRect(cx-270+Math.random()*540, cy-300+Math.random()*840, 2, 2); }
   return c;
 }
+function voidFaceTexture(P){ return entityFaceTexture(1, P); }
+
+
 function tongueTexture(){
   const c=cvs(256,256), x=c.getContext('2d');
   x.fillStyle='rgba(58,52,50,.95)';
@@ -919,14 +1035,34 @@ ghostShadow.rotation.x = -Math.PI/2;
 ghostShadow.position.y = 0.012;
 scene.add(ghostShadow);
 
-const decalMat = new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(spiralTexture()), transparent:true, opacity:0, depthWrite:false });
-const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.33), decalMat);
+function humanFaceTexture(){
+  const c=cvs(128,128), x=c.getContext('2d');
+  x.clearRect(0,0,128,128);
+  x.fillStyle='rgba(176,150,132,.92)'; x.beginPath(); x.ellipse(64,66,30,38,0,0,7); x.fill();
+  x.fillStyle='rgba(24,20,18,.85)';
+  x.beginPath(); x.ellipse(52,60,4.5,3.6,0,0,7); x.fill();
+  x.beginPath(); x.ellipse(76,60,4.5,3.6,0,0,7); x.fill();
+  x.beginPath(); x.ellipse(64,84,7,3,0,0,7); x.fill();
+  x.strokeStyle='rgba(40,32,28,.5)'; x.lineWidth=2;
+  x.beginPath(); x.moveTo(64,64); x.lineTo(62,74); x.stroke();
+  return c;
+}
+const humanFaceMat = new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(humanFaceTexture()), transparent:true, opacity:0.95, depthWrite:false });
+const faceA = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.23), humanFaceMat);
+faceA.position.set(0, 1.60, 0.105);
+visitor.add(faceA);
+
+const decalMat = new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(voidFaceTexture()), transparent:true, opacity:0, depthWrite:false });
+const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.44), decalMat);
 decal.position.set(0, 1.60, 0.108);
 visitor.add(decal);
-const decalB = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.33), decalMat);
+const decalB = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.44), decalMat);
 decalB.position.set(0, 1.60, 0.108);
+const faceB = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.23), humanFaceMat);
+faceB.position.set(0, 1.60, 0.105);
 const follower = makeVisitor();
 follower.add(decalB);
+follower.add(faceB);
 follower.visible = false;
 scene.add(follower);
 const follower2 = makeVisitor();        // the thing that comes out of the box
@@ -1196,9 +1332,11 @@ function updateVisitor(dt){
     if (cueState === 4){
       if (visitor.position.z > -9.5 && !distorted){            // the face goes wrong at corridor distance
         distorted = true;
-        decalMat.map = new THREE.CanvasTexture(srand() < 0.5 ? spiralTexture() : tongueTexture());
+        decalMat.map = new THREE.CanvasTexture(voidFaceTexture({ mouthW: 0.86 + srand()*0.5, dy: (srand()-0.5)*30 }));
         decalMat.needsUpdate = true;
         decalMat.opacity = 0.90;
+        if (Math.floor((decalMat.userData.kind||1)) === 2 && lead.coatMat) lead.coatMat.color.setHex(0x9a9b92);
+        faceA.visible = false; faceB.visible = secondKind ? false : false;
         decalB.visible = secondKind ? true : false;
       }
       if (distorted) spd *= 1.10;
@@ -1268,12 +1406,16 @@ function updateVisitor(dt){
     else if (visWait > 1.7) visState = 'leaving';
   } else if (visState === 'atdoor'){
     // it does not walk away. It comes to the glass and stays there until the car leaves.
-    visitor.position.z = -1.70 + Math.sin(t*2.7)*0.015;
+    visitor.position.z = -1.60 + Math.sin(t*2.7)*0.012;
     visitor.rotation.x = 0.16;
     visitor.userData.morph = 1;
     applyMorph(visitor, 1);
+    decal.visible = false; decalB.visible = false; faceA.visible = false; faceB.visible = false;
+    glassHandL.visible = true; glassHandR.visible = true; glassMouth.visible = true;
+    visitor.scale.set(1.36, 1.32, 1.0);
     if (follower.visible){ follower.position.z = -1.74; follower.userData.morph = 1; applyMorph(follower, 1); }
   } else if (visState === 'leaving'){
+    glassHandL.visible = false; glassHandR.visible = false; glassMouth.visible = false; visitor.scale.set(1,1,1);
     visitor.position.z -= WALK_SPEED*0.95*dt;
     walkPhase += dt*CYCLE_HZ*Math.PI*2;
     if (visitor.position.z < LEAVE_Z){
@@ -1483,7 +1625,7 @@ if (SHOT === 'lit'){
   walkPhase = 2.4; animateWalk(0);
 } else if (SHOT === 'cue4'){
   cueState = 4; visitor.position.z = -5.0; distorted = true;
-  decalMat.map = new THREE.CanvasTexture(spiralTexture()); decalMat.needsUpdate = true; decalMat.opacity = 0.90;
+  decalMat.map = new THREE.CanvasTexture(voidFaceTexture()); decalMat.needsUpdate = true; decalMat.opacity = 0.90;
   walkPhase = 2.0; visitor.userData.walkAmp = 1; animateWalk(0);
 } else if (SHOT === 'cue3'){
   cueState = 3; visitor.position.z = -4.0; walkPhase = 2.2; visitor.userData.walkAmp = 1; animateWalk(0);
@@ -1602,9 +1744,9 @@ var endFace = 0;
 function setFace(i){
   if (!FACE_URLS){
     FACE_URLS = [
-      faceTexture({ w:1.00, h:1.00, eyeY:0,   eyeDX:0,   mouthW:1.00, mouthH:1.00 }).toDataURL('image/jpeg', 0.9),
-      faceTexture({ w:1.18, h:0.86, eyeY:34,  eyeDX:26,  mouthW:0.72, mouthH:1.22 }).toDataURL('image/jpeg', 0.9),
-      faceTexture({ w:0.86, h:1.14, eyeY:-46, eyeDX:-14, mouthW:1.30, mouthH:0.78, mouthY:30 }).toDataURL('image/jpeg', 0.9)
+      entityFaceTexture(1, { mouthW:1.00 }).toDataURL('image/png'),
+      entityFaceTexture(2, {}).toDataURL('image/png'),
+      entityFaceTexture(0, {}).toDataURL('image/png')
     ];
   }
   endFace = ((i % 3) + 3) % 3;
@@ -1629,6 +1771,7 @@ function showEnd(floorText, line, count, withFace){
   }
   document.getElementById('face').style.display = withFace ? 'block' : 'none';
   if (withFace) setFace(endFace);
+  document.body.classList.add('dying');
   overEl.classList.add('show');
 }
 document.getElementById('titleBtn').addEventListener('click', () => location.reload());
