@@ -310,69 +310,18 @@ const LIFT_BACK = 3.3;
 const liftWallMat = new THREE.MeshStandardMaterial({ color:0x3f4246, roughness:0.62, metalness:0.45 });
 const backWall = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W+0.1, 2.5), liftWallMat);
 backWall.position.set(0, 1.25, LIFT_BACK); backWall.rotation.y = Math.PI;
-// lift sides: solid panel below and above a clear window, glass on both sides
-function cityTexture(){
-  const w=512,h=256, c=cvs(w,h), x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,0,h);
-  g.addColorStop(0,'#2a3d55'); g.addColorStop(0.55,'#182634'); g.addColorStop(1,'#0d141c');
-  x.fillStyle=g; x.fillRect(0,0,w,h);
-  for(let i=0;i<90;i++){
-    const bw=14+Math.random()*40, bh=30+Math.random()*110;
-    x.fillStyle='rgba(28,40,58,'+(0.5+Math.random()*0.5)+')';
-    x.fillRect(Math.random()*w, h-bh, bw, bh);
-  }
-  for(let i=0;i<520;i++){
-    const warm = Math.random() < 0.62;
-    x.fillStyle = warm ? 'rgba(255,206,140,'+(0.45+Math.random()*0.55)+')'
-                       : 'rgba(185,215,255,'+(0.35+Math.random()*0.5)+')';
-    x.fillRect(Math.random()*w, h*0.30+Math.random()*h*0.68, 2+Math.random()*3.2, 1.8+Math.random()*2.6);
-  }
-  return c;
-}
-const cityTex = new THREE.CanvasTexture(cityTexture());
-cityTex.colorSpace = THREE.SRGBColorSpace;
-const glassMat = new THREE.MeshPhysicalMaterial({ color:0x93a6bb, roughness:0.05, metalness:0.0,
-  transparent:true, opacity:0.14, side:THREE.DoubleSide, depthWrite:false });
-const winFrameMat = new THREE.MeshStandardMaterial({ color:0x4a4e53, roughness:0.35, metalness:0.9 });
-const WIN_Z0 = 0.30, WIN_Z1 = 2.95, WIN_Y0 = 0.92, WIN_Y1 = 2.08;
-
+// lift sides: solid panels, with a kick plate and a handrail
 function buildLiftSide(sign){
   const g = new THREE.Group();
-  const rotY = sign * -Math.PI/2;
-  const X = sign * (HALL_W/2);
-  function panel(w, h, cz, cy){
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), liftWallMat);
-    m.rotation.y = rotY; m.position.set(X, cy, cz);
-    g.add(m); return m;
-  }
-  panel(LIFT_BACK, WIN_Y0, LIFT_BACK/2, WIN_Y0/2);                       // below the window
-  panel(LIFT_BACK, 2.5-WIN_Y1, LIFT_BACK/2, (WIN_Y1+2.5)/2);             // above the window
-  panel(WIN_Z0, 2.5, WIN_Z0/2, 1.25);                                    // front pillar
-  panel(LIFT_BACK-WIN_Z1, 2.5, (WIN_Z1+LIFT_BACK)/2, 1.25);              // back pillar
-
-  // glass
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(WIN_Z1-WIN_Z0, WIN_Y1-WIN_Y0), glassMat);
-  glass.rotation.y = rotY;
-  glass.position.set(sign*(HALL_W/2 - 0.012), (WIN_Y0+WIN_Y1)/2, (WIN_Z0+WIN_Z1)/2);
-  g.add(glass);
-
-  // frame: sill, head, jambs, mullion
-  const bar = (w,h,d,px,py,pz) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(d, h, w), winFrameMat);
-    m.position.set(px, py, pz); g.add(m);
-  };
-  const fx = sign*(HALL_W/2 - 0.02);
-  bar(WIN_Z1-WIN_Z0+0.08, 0.05, 0.05, fx, WIN_Y0, (WIN_Z0+WIN_Z1)/2);
-  bar(WIN_Z1-WIN_Z0+0.08, 0.05, 0.05, fx, WIN_Y1, (WIN_Z0+WIN_Z1)/2);
-  bar(0.06, WIN_Y1-WIN_Y0, 0.05, fx, (WIN_Y0+WIN_Y1)/2, WIN_Z0);
-  bar(0.06, WIN_Y1-WIN_Y0, 0.05, fx, (WIN_Y0+WIN_Y1)/2, WIN_Z1);
-  bar(0.05, WIN_Y1-WIN_Y0, 0.045, fx, (WIN_Y0+WIN_Y1)/2, (WIN_Z0+WIN_Z1)/2);
-
-  // the night outside
-  const city = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), new THREE.MeshBasicMaterial({ map:cityTex, fog:false }));
-  city.rotation.y = rotY;
-  city.position.set(sign*(HALL_W/2 + 2.2), 1.7, (WIN_Z0+WIN_Z1)/2);
-  g.add(city);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(LIFT_BACK, 2.5), liftWallMat);
+  wall.rotation.y = sign * -Math.PI/2;
+  wall.position.set(sign*(HALL_W/2), 1.25, LIFT_BACK/2);
+  g.add(wall);
+  const kick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.17, LIFT_BACK), darkMat);
+  kick.position.set(sign*(HALL_W/2 - 0.012), 0.085, LIFT_BACK/2);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, LIFT_BACK - 0.7), steelMat);
+  rail.position.set(sign*(HALL_W/2 - 0.035), 1.0, LIFT_BACK/2 + 0.1);
+  g.add(kick, rail);
   return g;
 }
 const sideA = buildLiftSide(-1), sideB = buildLiftSide(1);
@@ -393,15 +342,47 @@ headerInner.position.set(0, 2.18, -0.06);
 LIFT.add(jambL, jambR, header, headerInner);
 [jambL, jambR, header].forEach(m => { m.castShadow = false; m.receiveShadow = true; });
 
-// sliding doors
+// sliding doors: steel leaves with a clear window, retracting into a pocket behind the front wall
 const doorLeafMat = new THREE.MeshStandardMaterial({ color:0x7a7e84, roughness:0.30, metalness:0.94 });
-const leafGeo = new THREE.BoxGeometry((HALL_W/2)+0.02, 2.16, 0.055);
-const leafL = new THREE.Mesh(leafGeo, doorLeafMat);
-const leafR = new THREE.Mesh(leafGeo, doorLeafMat);
-leafL.position.set(-2.15, 1.08, -0.02);
-leafR.position.set( 2.15, 1.08, -0.02);
+const doorGlassMat = new THREE.MeshPhysicalMaterial({ color:0xa9bccd, roughness:0.05, metalness:0.0,
+  transparent:true, opacity:0.12, side:THREE.DoubleSide, depthWrite:false });
+const doorBeadMat = new THREE.MeshStandardMaterial({ color:0x4a4e53, roughness:0.40, metalness:0.85 });
+const LEAF_W = 1.46, LEAF_H = 2.16, LEAF_T = 0.055;
+const WIN_L = 0.25, WIN_R = 0.25, WIN_B = 0.62, WIN_T = 1.95;   // glass opening inside the leaf
+function buildLeaf(){
+  const g = new THREE.Group();
+  const half = LEAF_W/2, gw = LEAF_W - WIN_L - WIN_R, gh = WIN_T - WIN_B;
+  const slab = (w,h,x,y,mat,t) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t || LEAF_T), mat);
+    m.position.set(x, y, 0); m.receiveShadow = true; g.add(m); return m;
+  };
+  slab(LEAF_W, WIN_B, 0, WIN_B/2, doorLeafMat);                       // lower panel
+  slab(LEAF_W, LEAF_H-WIN_T, 0, (LEAF_H+WIN_T)/2, doorLeafMat);       // head rail
+  slab(WIN_L, gh, -half+WIN_L/2, (WIN_B+WIN_T)/2, doorLeafMat);       // stile
+  slab(WIN_R, gh,  half-WIN_R/2, (WIN_B+WIN_T)/2, doorLeafMat);       // stile
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), doorGlassMat);
+  glass.position.set(0, (WIN_B+WIN_T)/2, 0); g.add(glass);
+  slab(gw+0.02, 0.035, 0, WIN_B+0.017, doorBeadMat, LEAF_T+0.014);    // glass beads
+  slab(gw+0.02, 0.035, 0, WIN_T-0.017, doorBeadMat, LEAF_T+0.014);
+  slab(0.035, gh, -gw/2-0.017, (WIN_B+WIN_T)/2, doorBeadMat, LEAF_T+0.014);
+  slab(0.035, gh,  gw/2+0.017, (WIN_B+WIN_T)/2, doorBeadMat, LEAF_T+0.014);
+  return g;
+}
+const leafL = buildLeaf(), leafR = buildLeaf();
+leafL.position.set(-0.72, 0, -0.020);
+leafR.position.set( 0.72, 0, -0.013);
 LIFT.add(leafL, leafR);
-const DOOR_OPEN_X = 2.15, DOOR_CLOSED_X = (HALL_W/4)+0.02;
+const DOOR_OPEN_X = 2.14, DOOR_CLOSED_X = 0.72;
+
+// front wall of the car either side of the doorway: the leaves retract behind this
+function frontWall(sign){
+  const inner = HALL_W/2, outer = HALL_W/2 + 1.64;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(outer-inner, 2.45, 0.14), liftWallMat);
+  m.position.set(sign*(inner + (outer-inner)/2), 1.225, -0.04);
+  m.receiveShadow = true;
+  return m;
+}
+LIFT.add(frontWall(-1), frontWall(1));
 
 // floor indicator above the doors
 const indCanvas = cvs(256,96), indCtx = indCanvas.getContext('2d');
@@ -528,11 +509,16 @@ function makeVisitor(){
     arms.push({ upper, elbow, side:s });
   }
   g.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
-  g.userData = { hips, legs, arms, head, cap, chest, coatMat: coat };
+  g.userData = { hips, legs, arms, head, cap, chest, skirt, torso, coatMat: coat, hairMat: hair };
   return g;
 }
 const visitor = makeVisitor();
 visitor.position.set(0, 0, -19.5);
+scene.add(visitor);
+// a second body, for the nights someone is not walking alone
+const follower = makeVisitor();
+follower.visible = false;
+scene.add(follower);
 scene.add(visitor);
 
 const WALK_SPEED = 1.12, CYCLE_HZ = 1.62;
@@ -545,19 +531,73 @@ const overEl = document.getElementById('over');
 const overSub = document.getElementById('overSub');
 let visType = 'human', visState = 'approach', visWait = 0, score = 0, runOver = false;
 const VIS_START = -19.5, ENTER_Z = 1.6, BLOCK_Z = -1.85, LEAVE_Z = -13, HUMAN_HOLD = -5.6;
-const QUEUE = ['human','human','human','monster','human','human','monster','human'];
-let queueIdx = 0;
+const THRESHOLD = -0.35;          // the door line: nothing crosses it while the leaves are shut
+let spawnDelay = 1.2;
 
+/* who comes, and in what order. Seeded so a run is reproducible; runs of clear humans
+   so the corridor goes quiet and the player relaxes, then one event, never two in a row. */
+let sseed = 20261231;
+function srand(){ sseed = (sseed * 1664525 + 1013904223) >>> 0; return sseed / 4294967296; }
+const HUMANS = [
+  { h:1.00, w:1.00, coat:0x3c434c, len:1.00 },   // medium, long grey coat
+  { h:0.90, w:1.12, coat:0x4a3f33, len:0.60 },   // short, broad, brown jacket
+  { h:1.11, w:0.90, coat:0x2b3a34, len:1.22 },   // tall, narrow, long dark green
+  { h:0.96, w:1.05, coat:0x33383f, len:0.84 },   // dark blue work coat
+  { h:1.06, w:0.94, coat:0x4b4650, len:1.06 }    // slim, purple grey
+];
+function buildSequence(n){
+  const out = [];
+  while (out.length < n){
+    const run = 3 + Math.floor(srand()*4);            // 3..6 clear humans
+    for (let k=0;k<run && out.length<n;k++) out.push('human');
+    if (out.length < n) out.push(srand() < 0.45 ? 'monster' : 'pair');
+  }
+  return out;
+}
+const SEQ = buildSequence(40);
+let seqIdx = 0, humanIdx = Math.floor(srand()*HUMANS.length);
+function nextType(){ const ty = SEQ[seqIdx % SEQ.length]; seqIdx++; return ty; }
+function nextHuman(){ humanIdx = (humanIdx + 1 + Math.floor(srand()*(HUMANS.length-1))) % HUMANS.length; return HUMANS[humanIdx]; }
+
+function dressHuman(fig, v){
+  const d = fig.userData;
+  fig.scale.set(v.w, v.h, v.w);
+  d.coatMat.color.setHex(v.coat);
+  d.skirt.visible = true;
+  d.skirt.scale.set(1.04, v.len, 0.78);
+  d.skirt.position.y = 0.24 - 0.22*v.len;
+  d.head.rotation.z = 0;
+  d.head.scale.set(0.94, 1.06, 0.98);
+  d.arms.forEach(A => { A.upper.scale.y = 1; });
+}
+function dressMonster(fig){
+  const d = fig.userData;
+  fig.scale.set(0.84, 1.16, 0.84);
+  d.coatMat.color.setHex(0x12151a);
+  d.skirt.visible = false;
+  d.head.rotation.z = 0.17;
+  d.head.scale.set(0.86, 1.02, 0.9);
+  d.arms.forEach(A => { A.upper.scale.y = 1.34; });
+}
+let curHuman = 0;
+const savedVariants = [];
 function spawnVisitor(type){
   visType = type; visState = 'approach'; visWait = 0;
-  visitor.position.set(type === 'monster' ? 0.18 : 0, 0, VIS_START);
+  if (type === 'monster') dressMonster(visitor);
+  else { const v = nextHuman(); curHuman = HUMANS.indexOf(v); dressHuman(visitor, v); }
+  visitor.position.set(type === 'monster' ? 0.2 : 0, 0, VIS_START);
+  visitor.rotation.y = 0;
   visitor.visible = true;
   visitor.userData.walkAmp = 1;
-  visitor.userData.coatMat.color.setHex(type === 'monster' ? 0x1b1f24 : 0x3c434c);
-  visitor.userData.head.rotation.z = type === 'monster' ? 0.15 : 0;
-  visitor.userData.hips.rotation.z = type === 'monster' ? -0.03 : 0;
+  if (type === 'pair'){
+    dressMonster(follower);
+    follower.position.set(0.34, 0, VIS_START - 2.4);
+    follower.visible = true;
+    follower.userData.walkAmp = 1;
+  } else {
+    follower.visible = false;
+  }
 }
-function nextType(){ const ty = QUEUE[queueIdx % QUEUE.length]; queueIdx++; return ty; }
 function endRun(){
   runOver = true;
   overEl.querySelector('.big').textContent = 'YOU LET IT IN';
@@ -565,45 +605,100 @@ function endRun(){
   overEl.classList.add('show');
 }
 const NEEDED = 5;
+window.__peek = () => ({ seq: SEQ.slice(0, 16), idx: seqIdx, type: visType, state: visState, score });
+
+/* a floor is not the last one with a different number on the plate */
+const FLOOR_TONES = [
+  { wall:0xa9a9ac, fill:0x6d7d99, fog:0x05060a },
+  { wall:0x99a1a8, fill:0x64768d, fog:0x070910 },
+  { wall:0xb3a89a, fill:0x7d7466, fog:0x09080b },
+  { wall:0x9fa6b4, fill:0x5b6d8a, fog:0x060812 }
+];
+function enterFloor(n){
+  // whoever was out there is gone: the doors shut on an empty corridor
+  visitor.visible = false; follower.visible = false;
+  visState = 'gone'; visWait = 0; walkPhase = 0;
+  setDoors(1); doorT = 1;
+  spawnDelay = 1.2 + srand()*1.2;
+  const f = FLOOR_TONES[Math.abs(n) % FLOOR_TONES.length];
+  wallMat.color.setHex(f.wall);
+  hallFill.color.setHex(f.fill);
+  scene.fog.color.setHex(f.fog);
+  applyLight(lvl);
+}
+// headless playthrough, so the loop can be checked without waiting in real time
+window.__play = (n) => {
+  const log = []; let last = floorLevel, lastType = visType;
+  for (let i=0;i<n;i++){
+    updateVisitor(0.05);
+    animateWalk(0.05);
+    if (follower.visible) animateWalk(0.05, follower, walkPhase - 1.9, 'monster');
+    doorsStep(0.05);
+    if (!runOver && liftState === 'idle' && doorT < 0.02 && visState === 'gone'){
+      spawnDelay -= 0.05;
+      if (spawnDelay <= 0){ spawnVisitor(nextType()); spawnDelay = 1.4 + srand()*1.8; }
+    }
+    if (floorLevel !== last || (visType !== lastType && visState === 'approach')){
+      log.push({ floor: floorLevel, type: visType, state: visState, score });
+      last = floorLevel; lastType = visType;
+    }
+  }
+  return log;
+};
+window.__close = () => { if (liftState === 'idle'){ liftState = 'closing'; closing = true; stateT = 0; } };
 let groundFloor = false;
 function groundReveal(){
   groundFloor = true; runOver = true;
-  visitor.visible = false;
-  // they are simply standing there
-  const spots = [[-2.3,-0.85],[-2.9,0.7],[-3.6,-0.15],[-4.4,0.9],[-5.1,-0.95],[-5.9,0.2],[-6.8,-0.75],[-7.9,0.85],[-9.2,-0.3],[-10.8,0.6],[-12.4,-0.9],[-14.2,0.25]];
+  visitor.visible = false; follower.visible = false;
+  const spots = [[-2.1,-0.55],[-2.6,0.5],[-3.2,-0.2],[-3.9,0.75],[-4.6,-0.6],[-5.4,0.3],
+                 [-6.2,-0.8],[-7.1,0.65],[-8.2,-0.35],[-9.6,0.55],[-11.2,-0.75],[-13.0,0.3]];
   spots.forEach(([z,x],i) => {
-    const m = visitor.clone(true);
+    const m = makeVisitor();
+    const saved = i < savedVariants.length;
+    const v = saved ? HUMANS[savedVariants[i]] : HUMANS[i % HUMANS.length];
+    dressHuman(m, v);
     m.visible = true;
     m.position.set(x, 0, z);
-    m.rotation.y = Math.PI + (i%2 ? 0.18 : -0.14);
-    m.userData = Object.assign({}, visitor.userData, { walkAmp: 0 });
-    m.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x3c434c) o.material = o.material.clone(), o.material.color.setHex(0x2a2f36); });
+    m.rotation.y = 0.05 * ((i % 3) - 1);          // they are all looking at you
+    animateWalk(0, m, 0, 'human');                // nobody moves
     scene.add(m);
   });
   overEl.querySelector('.big').textContent = 'THEY ARE ALL STILL HERE';
-  overSub.textContent = 'SAVED ' + score + ' OF ' + NEEDED;
+  overSub.textContent = '';
   overEl.classList.add('show');
 }
 function updateVisitor(dt){
   if (runOver) return;
+  const shut = doorT > 0.02;
+  const holdAt = visType === 'human' ? HUMAN_HOLD : -1.95;
   if (visState === 'approach'){
     const spd = WALK_SPEED * (visType === 'monster' ? 0.88 + 0.12*Math.sin(t*2.6) : 1);
     visitor.position.z += spd*dt;
     walkPhase += dt*CYCLE_HZ*Math.PI*2*(visType === 'monster' ? 0.8 : 1);
-    if (doorT > 0.6 && visitor.position.z > BLOCK_Z){ visState = 'blocked'; visWait = 0; }
-    else if (visType === 'human' && visitor.position.z >= HUMAN_HOLD){ visState = 'waiting'; visWait = 0; }
-    else if (visitor.position.z >= -1.5){ visState = 'entering'; }
+    // an approach path, not forward motion
+    const sway = Math.sin(walkPhase*0.42) * (visType === 'monster' ? 0.02 : 0.05);
+    visitor.position.x = (visType === 'monster' ? 0.2 : 0) + sway;
+    visitor.rotation.y = sway * 1.1;
+    if (shut && visitor.position.z > BLOCK_Z){ visitor.position.z = BLOCK_Z; visState = 'blocked'; visWait = 0; }
+    else if (visitor.position.z >= holdAt){ visState = 'waiting'; visWait = 0; }
+    else if (!shut && visitor.position.z >= THRESHOLD){ visState = 'entering'; }
   } else if (visState === 'waiting'){
     // a person waits to be let in. A monster never does.
     visWait += dt;
-    if (doorT > 0.6){ visState = 'blocked'; visWait = 0; }
-    else if (visWait > 2.8) visState = 'entering';
+    if (shut){ visState = 'blocked'; visWait = 0; }
+    else if (visWait > (visType === 'human' ? 2.8 : 2.2)) visState = 'entering';
   } else if (visState === 'entering'){
-    visitor.position.z += WALK_SPEED*dt;
-    walkPhase += dt*CYCLE_HZ*Math.PI*2;
-    if (visitor.position.z >= ENTER_Z){
-      if (visType === 'monster'){ endRun(); }
-      else { score++; hudCount.textContent = String(score); visState = 'gone'; visWait = 0; visitor.visible = false; }
+    if (shut){ visState = 'blocked'; visWait = 0; }           // the doors win
+    else {
+      visitor.position.z += WALK_SPEED*dt;
+      walkPhase += dt*CYCLE_HZ*Math.PI*2;
+      if (visitor.position.z >= ENTER_Z){
+        if (visType === 'human'){
+          score++; hudCount.textContent = String(score);
+          savedVariants.push(curHuman);
+          visState = 'gone'; visWait = 0; visitor.visible = false;
+        } else { endRun(); }
+      }
     }
   } else if (visState === 'blocked'){
     visWait += dt;
@@ -611,17 +706,29 @@ function updateVisitor(dt){
   } else if (visState === 'leaving'){
     visitor.position.z -= WALK_SPEED*0.95*dt;
     walkPhase += dt*CYCLE_HZ*Math.PI*2;
-    if (visitor.position.z < LEAVE_Z){ visState = 'gone'; visitor.visible = false; visWait = 0; }
+    if (visitor.position.z < LEAVE_Z){
+      visState = 'gone'; visitor.visible = false; follower.visible = false; visWait = 0;
+    }
   } else if (visState === 'gone'){
     visWait += dt;
   }
+  // whatever the state says, nothing crosses the door line while the leaves are shut
+  if (doorT > 0.02 && visitor.position.z > BLOCK_Z) visitor.position.z = BLOCK_Z;
+  // the one walking behind
+  if (visType === 'pair' && follower.visible && visState !== 'gone'){
+    follower.position.x = 0.34;
+    follower.position.z = Math.min(visitor.position.z - 2.4, BLOCK_Z - 0.7);
+  }
 }
 
-function animateWalk(dt){
-  const d = visitor.userData;
-  const moving = visState === 'approach' || visState === 'entering' || visState === 'leaving';
+function animateWalk(dt, fig, phase, type){
+  const f = fig || visitor;
+  const d = f.userData;
+  const ty = type || visType;
+  const moving = f !== visitor ? true
+    : (visState === 'approach' || visState === 'entering' || visState === 'leaving');
   const amp = moving ? 1 : Math.max(0, (d.walkAmp = (d.walkAmp ?? 1) - dt*2.4));
-  const p = walkPhase;
+  const p = phase === undefined ? walkPhase : phase;
   d.legs.forEach((L, i) => {
     const ph = p + (i ? Math.PI : 0);
     const sw = Math.sin(ph);
@@ -637,7 +744,7 @@ function animateWalk(dt){
   });
   d.arms.forEach((A, i) => {
     const ph = p + (i ? 0 : Math.PI);
-    A.upper.rotation.x = Math.sin(ph) * 0.40 * amp * (visType === 'monster' ? 0.18 : 1);
+    A.upper.rotation.x = Math.sin(ph) * 0.40 * amp * (ty === 'monster' ? 0.18 : 1);
     A.upper.rotation.z = A.side * (0.11 + 0.03*amp);
     A.elbow.rotation.x = -0.32 - Math.max(0, Math.sin(ph))*0.55*amp;
   });
@@ -646,7 +753,7 @@ function animateWalk(dt){
   d.hips.rotation.z = Math.sin(p*0.5) * 0.014 * amp;
   if (d.chest) d.chest.rotation.y = -Math.sin(p) * 0.10 * amp;
   d.head.rotation.y = -Math.sin(p) * 0.05 * amp;
-  d.head.rotation.z = Math.sin(p*0.5) * 0.02 * amp;
+  if (ty !== 'monster') d.head.rotation.z = Math.sin(p*0.5) * 0.02 * amp;
   d.cap.position.y = 0.695 + Math.abs(Math.sin(p))*0.004*amp;
 }
 
@@ -721,8 +828,7 @@ function doorsStep(dt){
     setDoors(doorT);
     if (doorT <= 0){
       liftState = 'idle'; closing = false; stateT = 0;
-      if (floorLevel <= 0){ groundReveal(); }
-      else if (visState === 'gone') spawnVisitor(nextType());
+      if (floorLevel <= 0) groundReveal();
     }
   } else if (liftState === 'moving'){
     stateT += dt;
@@ -732,6 +838,7 @@ function doorsStep(dt){
       liftState = 'arrived'; stateT = 0; shakeAmt = 0;
       floorLevel -= 1; carY = 0;
       drawIndicator(floorLevel, 0);
+      enterFloor(floorLevel);
       shakeAmt = 0;
     }
   }
@@ -758,14 +865,21 @@ if (SHOT === 'lit'){
   visitor.position.z = -9.0; walkPhase = 1.4;
   visitor.userData.walkAmp = 1; animateWalk(0);
 } else if (SHOT === 'ground'){
-  floorLevel = 0; drawIndicator(0, 0); setDoors(0);
+  floorLevel = 0; drawIndicator('G', 0); setDoors(0);
   groundReveal();
 } else if (SHOT === 'monster'){
-  visitor.position.z = -5.0; walkPhase = 2.0;
-  visitor.userData.walkAmp = 1; visType = 'monster';
-  visitor.userData.coatMat.color.setHex(0x1b1f24);
-  visitor.userData.head.rotation.z = 0.15;
-  animateWalk(0);
+  spawnVisitor('monster'); visitor.position.z = -1.95; visState = 'waiting'; visWait = 0;
+  walkPhase = 2.0; animateWalk(0);
+} else if (SHOT === 'pair'){
+  spawnVisitor('pair'); visitor.position.z = -1.95; visState = 'waiting'; visWait = 0;
+  follower.position.set(0.34, 0, -4.3);
+  walkPhase = 2.2; animateWalk(0); animateWalk(0, follower, walkPhase - 1.9, 'monster');
+} else if (SHOT === 'human'){
+  spawnVisitor('human'); visitor.position.z = -5.6; visState = 'waiting'; visWait = 0;
+  walkPhase = 2.4; animateWalk(0);
+} else if (SHOT === 'shut'){
+  setDoors(1); liftState = 'idle'; doorT = 1;
+  visitor.position.z = -2.6; walkPhase = 2.2; visitor.userData.walkAmp = 0; animateWalk(0);
 } else if (SHOT === 'visitor'){
   lvl = 1; fState = 'hold'; applyLight(1);
   camera.fov = 38; camera.updateProjectionMatrix();
@@ -783,7 +897,12 @@ function frame(){
     if (fState !== 'hold') flickerStep(dt);
     updateVisitor(dt);
     animateWalk(dt);
+    if (follower.visible) animateWalk(dt, follower, walkPhase - 1.9, 'monster');
     doorsStep(dt);
+    if (!runOver && liftState === 'idle' && doorT < 0.02 && visState === 'gone'){
+      spawnDelay -= dt;
+      if (spawnDelay <= 0){ spawnVisitor(nextType()); spawnDelay = 1.4 + srand()*1.8; }
+    }
     // handheld: very small, slow
     const sh = (liftState === 'moving') ? 1 : shakeAmt;
     camera.position.x = Math.sin(t*0.31)*0.006 + Math.sin(t*37)*0.0035*sh;
