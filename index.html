@@ -928,28 +928,28 @@ const floorBox = makeCarrier();          // the same box, set down
 floorBox.visible = false;
 scene.add(floorBox);
 
-function voidFaceTexture(P){        // an ordinary woman. The only wrong thing is the mouth.
-  const P0 = P || {};
-  const w=1024,h=1024,c=cvs(w,h),x=c.getContext('2d');
-  x.clearRect(0,0,w,h);
-  const cx = 512 + (P0.dx||0), cy = 540 + (P0.dy||0);
-  // shoulders, ordinary clothes
-  x.fillStyle='#33352f'; x.beginPath(); x.ellipse(cx,1210,560,340,0,0,7); x.fill();
-  x.fillStyle='#e2ded3'; x.beginPath(); x.ellipse(cx,1090,118,104,0,0,7); x.fill();
-  x.fillStyle='#c9a68c'; x.fillRect(cx-58,760,116,300);
-  // hair, ordinary brown
-  x.fillStyle='#43301f'; x.beginPath(); x.ellipse(cx,505,278,352,0,0,7); x.fill();
-  // the head
+function drawBody(x,cx,pale){
+  x.fillStyle = pale ? '#9a9b92' : '#33352f';
+  x.beginPath(); x.ellipse(cx,1215,570,345,0,0,7); x.fill();
+  x.fillStyle = pale ? '#c2c0b4' : '#e2ded3';
+  x.beginPath(); x.ellipse(cx,1090,118,104,0,0,7); x.fill();
+  x.fillStyle = pale ? '#b0aea2' : '#c9a68c';
+  x.fillRect(cx-58,760,116,300);
+  if (!pale){ x.fillStyle='#2a2622'; x.beginPath(); x.moveTo(cx,1078); x.lineTo(cx-38,1215); x.lineTo(cx+38,1215); x.fill(); }
+  if (pale){                                   // tatters at the hem
+    x.fillStyle='#8f9088';
+    for (let n=0;n<26;n++){ const xx=cx-520+Math.random()*1040; const hh=40+Math.random()*150;
+      x.beginPath(); x.moveTo(xx,900); x.lineTo(xx+18,900+hh); x.lineTo(xx+36,900); x.fill(); }
+  }
+}
+function drawHead(x,cx,cy){
+  x.fillStyle='#43301f'; x.beginPath(); x.ellipse(cx,cy-35,278,352,0,0,7); x.fill();     // hair
   const g=x.createLinearGradient(cx-240,cy-260,cx+240,cy+300);
   g.addColorStop(0,'#dcb79c'); g.addColorStop(.55,'#c9a086'); g.addColorStop(1,'#a97f67');
-  x.fillStyle=g; x.beginPath(); x.ellipse(cx,cy+20,234,286,0,0,7); x.fill();
-  // fringe
-  x.fillStyle='#43301f';
-  x.beginPath(); x.moveTo(cx-244,cy-70);
-  x.quadraticCurveTo(cx,cy-250,cx+244,cy-70);
-  x.quadraticCurveTo(cx+150,cy-18,cx+40,cy-58);
-  x.quadraticCurveTo(cx-110,cy-4,cx-244,cy-70); x.fill();
-  // eyes, ordinary human eyes
+  x.fillStyle=g; x.beginPath(); x.ellipse(cx,cy+20,234,286,0,0,7); x.fill();             // face
+  x.fillStyle='#43301f';                                                                  // fringe
+  x.beginPath(); x.moveTo(cx-244,cy-70); x.quadraticCurveTo(cx,cy-250,cx+244,cy-70);
+  x.quadraticCurveTo(cx+150,cy-18,cx+40,cy-58); x.quadraticCurveTo(cx-110,cy-4,cx-244,cy-70); x.fill();
   function eye(ex,ey,rx,ry){
     x.fillStyle='#f0eae2'; x.beginPath(); x.ellipse(ex,ey,rx,ry,0,0,7); x.fill();
     x.fillStyle='#5b4636'; x.beginPath(); x.ellipse(ex,ey,ry*0.92,ry*0.92,0,0,7); x.fill();
@@ -961,38 +961,60 @@ function voidFaceTexture(P){        // an ordinary woman. The only wrong thing i
   x.strokeStyle='#3d2c1f'; x.lineWidth=13; x.lineCap='round';
   x.beginPath(); x.moveTo(cx-160,cy-98); x.quadraticCurveTo(cx-104,cy-120,cx-48,cy-96); x.stroke();
   x.beginPath(); x.moveTo(cx+48,cy-96); x.quadraticCurveTo(cx+104,cy-120,cx+160,cy-98); x.stroke();
-  // nose
   x.strokeStyle='rgba(120,84,62,.5)'; x.lineWidth=9;
   x.beginPath(); x.moveTo(cx+4,cy+10); x.lineTo(cx-10,cy+96); x.quadraticCurveTo(cx+4,cy+112,cx+22,cy+98); x.stroke();
-  // the mouth that is not a mouth: one vertical void, taller than wide, past the chin
-  const vt = cy+150+(P0.mouthY||0), vb = cy+640, vw = 108*(P0.mouthW||1);
-  x.fillStyle='#040404';
-  x.beginPath();
-  x.moveTo(cx-vw*0.80, vt+46);
-  x.quadraticCurveTo(cx-vw*0.98, vt-14, cx-vw*0.46, vt-24);
-  x.quadraticCurveTo(cx, vt-46, cx+vw*0.46, vt-24);
-  x.quadraticCurveTo(cx+vw*0.98, vt-14, cx+vw*0.80, vt+46);
-  x.lineTo(cx+vw*0.62, vb);
-  x.quadraticCurveTo(cx, vb+26, cx-vw*0.62, vb);
-  x.closePath(); x.fill();
-  // faint teeth at the edges of it
-  x.fillStyle='rgba(202,194,176,.42)';
-  for(let n=0;n<8;n++){
-    const yy = vt+40+n*30, sp = vw*0.72-n*2.2;
-    x.beginPath(); x.ellipse(cx-sp, yy, 10, 15, 0.1, 0, 7); x.fill();
-    x.beginPath(); x.ellipse(cx+sp, yy+9, 10, 15, -0.1, 0, 7); x.fill();
+}
+function entityFaceTexture(kind, P){    // a human, with one thing wrong at the face
+  const P0 = P || {};
+  const w=1024,h=1024,c=cvs(w,h),x=c.getContext('2d');
+  x.clearRect(0,0,w,h);
+  const cx = 512 + (P0.dx||0), cy = 540 + (P0.dy||0);
+  if (kind === 2){                        // split: covered, featureless, one vertical seam
+    drawBody(x,cx,true);
+    x.fillStyle='#c6c4b8'; x.beginPath(); x.ellipse(cx,cy+30,252,306,0,0,7); x.fill();   // cloth over the head
+    x.fillStyle='rgba(120,118,108,.35)';
+    for(let n=0;n<160;n++){ x.fillRect(cx-250+Math.random()*500, cy-270+Math.random()*600, 3, 3); }
+    x.fillStyle='#050505';
+    x.beginPath(); x.moveTo(cx-34,cy-268); x.quadraticCurveTo(cx-6,cy-300,cx+18,cy-262);
+    x.lineTo(cx+14,cy+250); x.quadraticCurveTo(cx-4,cy+286,cx-26,cy+246); x.closePath(); x.fill();
+    x.fillStyle='rgba(0,0,0,.35)'; x.fillRect(cx-70,cy-240,36,470);
+  } else if (kind === 0){                 // spiral: a flat disc of rings where the face should be
+    drawBody(x,cx,false); drawHead(x,cx,cy);
+    const R=232, g2=x.createRadialGradient(cx,cy+30,10,cx,cy+30,R);
+    g2.addColorStop(0,'#0a0708'); g2.addColorStop(.18,'#3a2f30'); g2.addColorStop(.5,'#c3b0ae'); g2.addColorStop(1,'#b6a3a1');
+    x.fillStyle=g2; x.beginPath(); x.arc(cx,cy+30,R,0,7); x.fill();
+    x.strokeStyle='rgba(84,66,68,.55)'; x.lineWidth=7;
+    for(let n=1;n<13;n++){ x.beginPath(); x.arc(cx,cy+30, 18+n*17, n*0.9, n*0.9+5.4); x.stroke(); }
+    x.fillStyle='#080607'; x.beginPath(); x.arc(cx,cy+30,26,0,7); x.fill();
+    const vg2=x.createRadialGradient(cx,cy+30,R*0.8,cx,cy+30,R*1.25);
+    vg2.addColorStop(0,'rgba(0,0,0,0)'); vg2.addColorStop(1,'rgba(0,0,0,.85)');
+    x.fillStyle=vg2; x.beginPath(); x.arc(cx,cy+30,R*1.3,0,7); x.fill();
+  } else {                                // void mouth: ordinary head, the mouth is a hole
+    drawBody(x,cx,false); drawHead(x,cx,cy);
+    const vt = cy+150+(P0.mouthY||0), vb = cy+640, vw = 108*(P0.mouthW||1);
+    x.fillStyle='#040404';
+    x.beginPath();
+    x.moveTo(cx-vw*0.80, vt+46);
+    x.quadraticCurveTo(cx-vw*0.98, vt-14, cx-vw*0.46, vt-24);
+    x.quadraticCurveTo(cx, vt-46, cx+vw*0.46, vt-24);
+    x.quadraticCurveTo(cx+vw*0.98, vt-14, cx+vw*0.80, vt+46);
+    x.lineTo(cx+vw*0.62, vb);
+    x.quadraticCurveTo(cx, vb+26, cx-vw*0.62, vb);
+    x.closePath(); x.fill();
+    x.fillStyle='rgba(202,194,176,.42)';
+    for(let n=0;n<8;n++){ const yy = vt+40+n*30, sp = vw*0.72-n*2.2;
+      x.beginPath(); x.ellipse(cx-sp, yy, 10, 15, 0.1, 0, 7); x.fill();
+      x.beginPath(); x.ellipse(cx+sp, yy+9, 10, 15, -0.1, 0, 7); x.fill(); }
+    const vg = x.createLinearGradient(cx-vw,0,cx+vw,0);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(.5,'rgba(0,0,0,.85)'); vg.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=vg; x.fillRect(cx-vw,vt-60,vw*2,700);
   }
-  // depth inside the void
-  const vg = x.createLinearGradient(cx-vw,0,cx+vw,0);
-  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(.5,'rgba(0,0,0,.85)'); vg.addColorStop(1,'rgba(0,0,0,0)');
-  x.fillStyle=vg; x.fillRect(cx-vw,vt-60,vw*2,700);
-  // grain so it sits in the render
-  for(let n=0;n<900;n++){
-    x.fillStyle='rgba(0,0,0,'+(Math.random()*0.10)+')';
-    x.fillRect(cx-260+Math.random()*520, cy-300+Math.random()*820, 2, 2);
-  }
+  for(let n=0;n<800;n++){ x.fillStyle='rgba(0,0,0,'+(Math.random()*0.10)+')';
+    x.fillRect(cx-270+Math.random()*540, cy-300+Math.random()*840, 2, 2); }
   return c;
 }
+function voidFaceTexture(P){ return entityFaceTexture(1, P); }
+
 
 function tongueTexture(){
   const c=cvs(256,256), x=c.getContext('2d');
@@ -1208,6 +1230,14 @@ function spawnVisitor(enc){
     f.visible = true;
     f.userData.walkAmp = 1;
   });
+  const eKind = Math.floor(srand()*3);
+  decalMat.userData.kind = eKind;
+  decalMat.map = new THREE.CanvasTexture(entityFaceTexture(eKind, { mouthW: 0.90 + srand()*0.4 }));
+  decalMat.needsUpdate = true; decalMat.opacity = 0;
+  humanFaceMat.opacity = 0.95;
+  faceA.visible = true; faceB.visible = !!secondKind;
+  decal.visible = false; decalB.visible = false;
+  turning = false; turnT = 0; turnAt = null; turnDelay = 1.1 + srand()*1.9;
   follower.visible = !!secondKind;
   if (follower.visible){
     follower.userData.isEntity = enc.entities.indexOf(1) >= 0;
@@ -1307,17 +1337,7 @@ function updateVisitor(dt){
 
   if (visState === 'approach'){
     let spd = WALK_SPEED * (cueState === 2 ? 1.22 : 1);        // hurrying, not stalking
-    if (cueState === 4){
-      if (visitor.position.z > -9.5 && !distorted){            // the face goes wrong at corridor distance
-        distorted = true;
-        decalMat.map = new THREE.CanvasTexture(voidFaceTexture({ mouthW: 0.86 + srand()*0.5, dy: (srand()-0.5)*30 }));
-        decalMat.needsUpdate = true;
-        decalMat.opacity = 0.90;
-        faceA.visible = false; faceB.visible = secondKind ? false : false;
-        decalB.visible = secondKind ? true : false;
-      }
-      if (distorted) spd *= 1.10;
-    }
+    // they arrive as people. The turn comes later, in the gap as the doors close.
     if (lead.cue_hitch && Math.sin(t*0.9 + lead.seed*3) > 0.90) spd = 0;   // something reloads mid-stride
     lead.gaitSpeed = spd;
     visitor.position.z += spd*dt;
@@ -1339,6 +1359,15 @@ function updateVisitor(dt){
     else if (visitor.position.z >= (cueState === 2 ? AT_DOOR : HUMAN_HOLD)){ visitor.position.z = (cueState === 2 ? AT_DOOR : HUMAN_HOLD); visState = 'waiting'; visWait = 0; }
   } else if (visState === 'waiting'){
     visWait += dt;
+    // it stands there looking like a person, and then it does not. In plain view, doors open.
+    if (turnAt === null && visWait > turnDelay){ turnAt = t; }
+    if (turnAt !== null){
+      const k = Math.min(1, (t - turnAt) / 0.55);
+      humanFaceMat.opacity = 0.95 * (1 - k);
+      decalMat.opacity = 0.95 * k;
+      if (k > 0.45){ faceA.visible = false; faceB.visible = false; decal.visible = true; decalB.visible = !!secondKind; }
+      if (k >= 1 && decalMat.userData.kind === 2 && visitor.userData.coatMat) visitor.userData.coatMat.color.setHex(0x9a9b92);
+    }
     if (shut){ visState = 'blocked'; visWait = 0; }
     else if (cueState === 3 && !boxPlaced && visWait > 0.35){
       boxPlaced = true;                                        // sets the box down, then gets in
@@ -1359,7 +1388,11 @@ function updateVisitor(dt){
     walkPhase += dt*CYCLE_HZ*Math.PI*2*2.3;
     visitor.userData.gaitSpeed = 2.6;
     if (shut){ visitor.position.z = BLOCK_Z; visState = 'blocked'; visWait = 0; }
-    else if (visitor.position.z >= ENTER_Z){ endRun(); }
+    else if (visitor.position.z >= ENTER_Z){
+      humanFaceMat.opacity = 0; decalMat.opacity = 0.95; faceA.visible = false; faceB.visible = false;
+      decal.visible = true; decalB.visible = !!secondKind; turning = false; turnT = 1;
+      endRun();
+    }
   } else if (visState === 'entering'){
     if (shut){
       if (visitor.position.z <= 0.6){ visitor.position.z = THRESHOLD; visState = 'blocked'; visWait = 0; }
@@ -1367,6 +1400,8 @@ function updateVisitor(dt){
       visitor.position.z += WALK_SPEED*dt;
       walkPhase += dt*CYCLE_HZ*Math.PI*2;
       if (visitor.position.z >= ENTER_Z){
+          humanFaceMat.opacity = 0; decalMat.opacity = 0.95; faceA.visible = false; faceB.visible = false;
+          decal.visible = true; decalB.visible = !!secondKind;
         if (cueState === 4){ endRun(); }
         else {
           score += curVariants.length || 1;
@@ -1507,6 +1542,7 @@ function applyLight(v){
 
 /* ---------- doors ---------- */
 let doorT = 0, closing = false;
+let turning = false, turnT = 0, turnAt = null, turnDelay = 1.6;   // the face turns during the close, not before
 let liftState = 'idle';        // idle -> closing -> waiting -> moving -> arrived
 let stateT = 0, floorLevel = 49, carY = 0, shakeAmt = 0, midFloor = false;
 const btn = document.getElementById('closeBtn');
@@ -1721,9 +1757,9 @@ var endFace = 0;
 function setFace(i){
   if (!FACE_URLS){
     FACE_URLS = [
-      voidFaceTexture({ mouthW:1.00 }).toDataURL('image/png'),
-      voidFaceTexture({ mouthW:0.80, dx:18, dy:26 }).toDataURL('image/png'),
-      voidFaceTexture({ mouthW:1.22, dx:-16, dy:-22, mouthY:26 }).toDataURL('image/png')
+      entityFaceTexture(1, { mouthW:1.00 }).toDataURL('image/png'),
+      entityFaceTexture(2, {}).toDataURL('image/png'),
+      entityFaceTexture(0, {}).toDataURL('image/png')
     ];
   }
   endFace = ((i % 3) + 3) % 3;
