@@ -65,7 +65,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.26;
+renderer.toneMappingExposure = 1.42;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 stage.appendChild(renderer.domElement);
 
@@ -248,7 +248,7 @@ tubeGlow.rotation.x = Math.PI/2;
 tubeGlow.position.set(0, HALL_H-0.10, -9.4);
 CORR.add(tubeGlow);
 
-const TUBE_BASE = 520.0;
+const TUBE_BASE = 900.0;
 const tubeLight = new THREE.SpotLight(0xd7e6ff, TUBE_BASE, 34, 1.05, 0.85, 1.55);
 tubeLight.position.set(0, HALL_H-0.10, -9.4);
 tubeLight.target.position.set(0, 0, -9.4);
@@ -277,7 +277,7 @@ const farTubes = [-5.4, -14.2, -20.5].map(z => {
 const amb = new THREE.AmbientLight(0x33405c, 0.16);
 scene.add(amb);
 // spill from the lift, so the visitor is not a pure silhouette
-const spill = new THREE.PointLight(0x9aa6b8, 26.0, 14, 1.75);
+const spill = new THREE.PointLight(0x9aa6b8, 16.0, 12, 1.8);
 spill.position.set(0, 2.2, 1.2);
 scene.add(spill);
 
@@ -515,7 +515,7 @@ function doorsStep(dt){
 /* ---------- deterministic stills ---------- */
 if (SHOT === 'lit'){
   lvl = 1; fState = 'hold'; applyLight(1);
-  visitor.position.z = -7.6; walkPhase = 2.1;
+  visitor.position.z = -6.9; walkPhase = 2.1;
   visitor.userData.walkAmp = 1; animateWalk(0);
 } else if (SHOT === 'flicker'){
   lvl = 0.06; fState = 'hold'; applyLight(0.06);
