@@ -18,12 +18,12 @@
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
     animation: grain 1.1s steps(3) infinite; }
   @keyframes grain { 0%{transform:translate(0,0)} 33%{transform:translate(-3%,2%)} 66%{transform:translate(2%,-3%)} 100%{transform:translate(0,0)} }
-  #closeBtn { position:fixed; z-index:10; right:max(18px, 3.2vw); bottom:max(20px, 4.4vh);
-    width:96px; height:96px; border-radius:50%; cursor:pointer;
+  #closeBtn { position:fixed; z-index:10; right:max(10px, 2.0vw); bottom:38vh;
+    width:86px; height:40px; border-radius:3px; cursor:pointer;
     background: radial-gradient(circle at 34% 28%, #3a3a3c, #17181a 62%, #0d0e0f);
     border:1px solid #4a4b4d; color:#e8e2d6; font:inherit; font-size:11px; letter-spacing:.16em;
     box-shadow: 0 10px 26px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.09), 0 0 0 1px rgba(0,0,0,.6);
-    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:5px;
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:2px;
     transition: transform .08s ease, box-shadow .15s ease, border-color .15s ease; user-select:none; -webkit-tap-highlight-color:transparent; }
   #closeBtn .ring { width:26px; height:26px; border-radius:50%; border:2px solid #8a5a3c; box-shadow:0 0 10px rgba(190,90,40,.45) inset, 0 0 8px rgba(190,90,40,.35); }
   #closeBtn:hover { border-color:#7d7e80; box-shadow:0 10px 30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px rgba(0,0,0,.6), 0 0 22px rgba(255,150,80,.14); }
@@ -76,6 +76,9 @@
 #start #how.show { opacity:1; }
 #start #sndBtn { position:absolute; right:22px; bottom:20px; padding:10px 14px; font-size:15px; min-width:0; }
 #start.hide { display:none; }
+#hint { position:fixed; z-index:8; left:50%; transform:translateX(-50%); bottom:14px; color:#6d7568;
+  font-size:10.5px; letter-spacing:.20em; text-transform:uppercase; opacity:.75; user-select:none; white-space:nowrap; }
+#hud { display:flex; align-items:center; gap:7px; }
 </style>
 </head>
 <body>
@@ -83,7 +86,8 @@
 <div id="vignette"></div>
 <div id="grain"></div>
 <button id="closeBtn" aria-label="Close the doors"><span class="ring"></span>CLOSE</button>
-<div id="hud">LET IN <b id="hudCount">0</b></div>
+<div id="hint">Let people in. Press CLOSE to descend.</div>
+<div id="hud"><svg width="11" height="15" viewBox="0 0 11 15" aria-hidden="true"><circle cx="5.5" cy="3" r="2.6" fill="#d8cfba"/><path d="M5.5 6.4c3 0 4.6 2.1 4.6 5.1V15H.9V11.5C.9 8.5 2.5 6.4 5.5 6.4z" fill="#d8cfba"/></svg><b id="hudCount">0/15</b></div>
 <div id="over">
   <div class="face" id="face"></div>
   <div class="info">
@@ -645,11 +649,11 @@ LIFT.add(jambL, jambR, header, headerInner);
 
 // sliding doors: steel leaves with a clear window, retracting into a pocket behind the front wall
 const doorLeafMat = new THREE.MeshStandardMaterial({ color:0x7a7e84, roughness:0.30, metalness:0.94 });
-const doorGlassMat = new THREE.MeshPhysicalMaterial({ color:0xa9bccd, roughness:0.05, metalness:0.0,
-  transparent:true, opacity:0.12, side:THREE.DoubleSide, depthWrite:false });
+const doorGlassMat = new THREE.MeshPhysicalMaterial({ color:0xc8dae8, roughness:0.04, metalness:0.0,
+  transparent:true, opacity:0.055, side:THREE.DoubleSide, depthWrite:false });
 const doorBeadMat = new THREE.MeshStandardMaterial({ color:0x4a4e53, roughness:0.40, metalness:0.85 });
 const LEAF_W = 1.46, LEAF_H = 2.16, LEAF_T = 0.055;
-const WIN_L = 0.25, WIN_R = 0.25, WIN_B = 0.62, WIN_T = 1.95;   // glass opening inside the leaf
+const WIN_L = 0.15, WIN_R = 0.15, WIN_B = 0.42, WIN_T = 2.02;   // metro door pane: most of the leaf, at standing height
 function buildLeaf(){
   const g = new THREE.Group();
   const half = LEAF_W/2, gw = LEAF_W - WIN_L - WIN_R, gh = WIN_T - WIN_B;
@@ -1251,7 +1255,7 @@ function updateVisitor(dt){
         if (cueState === 4){ endRun(); }
         else {
           score += curVariants.length || 1;
-          hudCount.textContent = String(score);
+          hudCount.textContent = score + '/15';
           curVariants.forEach(v => savedVariants.push(v));
           visState = 'gone'; visWait = 0; visitor.visible = false; follower.visible = false;
           if (cueState === 3){ boxT = 0.85; }                  // the beat before the box gives way
@@ -1505,7 +1509,7 @@ if (SHOT === 'lit'){
 }
 
 applyFloor(floorLevel);
-setDoors(0);
+if (SHOT === null) setDoors(0);   // stills set their own door state
 if (SHOT === null){ floorSpent = false; spawnVisitor(nextType()); }   // the top floor gets one too
 
 /* ---------- start screen: our own grimy doors ---------- */
