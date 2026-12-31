@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FLOOR 7</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#000; overflow:hidden; }
+  body { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; -webkit-font-smoothing:antialiased; }
+  #stage { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; }
+  /* vignette + grain: cheap post, no extra render pass */
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:5;
+    background: radial-gradient(ellipse 78% 72% at 50% 48%, rgba(0,0,0,0) 38%, rgba(0,0,0,.55) 82%, rgba(0,0,0,.86) 100%); }
+  #grain { position:fixed; inset:-50%; pointer-events:none; z-index:6; opacity:.05;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+    animation: grain 1.1s steps(3) infinite; }
+  @keyframes grain { 0%{transform:translate(0,0)} 33%{transform:translate(-3%,2%)} 66%{transform:translate(2%,-3%)} 100%{transform:translate(0,0)} }
+  #closeBtn { position:fixed; z-index:10; right:max(18px, 3.2vw); bottom:max(20px, 4.4vh);
+    width:96px; height:96px; border-radius:50%; cursor:pointer;
+    background: radial-gradient(circle at 34% 28%, #3a3a3c, #17181a 62%, #0d0e0f);
+    border:1px solid #4a4b4d; color:#e8e2d6; font:inherit; font-size:11px; letter-spacing:.16em;
+    box-shadow: 0 10px 26px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.09), 0 0 0 1px rgba(0,0,0,.6);
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:5px;
+    transition: transform .08s ease, box-shadow .15s ease, border-color .15s ease; user-select:none; -webkit-tap-highlight-color:transparent; }
+  #closeBtn .ring { width:26px; height:26px; border-radius:50%; border:2px solid #8a5a3c; box-shadow:0 0 10px rgba(190,90,40,.45) inset, 0 0 8px rgba(190,90,40,.35); }
+  #closeBtn:hover { border-color:#7d7e80; box-shadow:0 10px 30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px rgba(0,0,0,.6), 0 0 22px rgba(255,150,80,.14); }
+  #closeBtn:active, #closeBtn.pressed { transform:translateY(2px) scale(.985); }
+  #closeBtn.done { opacity:.5; pointer-events:none; }
+  #err { position:fixed; inset:0; z-index:99; display:none; padding:24px; color:#ff8a7a;
+    background:#0a0a0b; font-size:13px; line-height:1.5; white-space:pre-wrap; overflow:auto; }
+  @media (max-width: 560px) { #closeBtn { width:88px; height:88px; right:16px; bottom:22px; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="vignette"></div>
+<div id="grain"></div>
+<button id="closeBtn" aria-label="Close the doors"><span class="ring"></span>CLOSE</button>
+<pre id="err"></pre>
+<script>
+  window.addEventListener('error', function(e){ var el=document.getElementById('err');
+    el.style.display='block'; el.textContent += (e.message||'error') + '\n' + (e.filename||'') + ':' + (e.lineno||'') + '\n'; });
+</script>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { Reflector } from 'https://unpkg.com/three@0.160.0/examples/jsm/objects/Reflector.js';
+
+/* ---------- query params: deterministic stills for review ---------- */
+const P = new URLSearchParams(location.search);
+const SHOT = P.get('shot');           // lit | flicker | visitor
+const FREEZE = SHOT !== null;         // hold the frame for screenshots
+
+/* ---------- renderer ---------- */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance', stencil:false });
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(DPR);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.26;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+scene.fog = new THREE.FogExp2(0x05060a, 0.045);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.05, 90);
+camera.position.set(0, 1.62, 2.95);
+camera.lookAt(0, 1.50, -9);
+
+/* ---------- procedural textures (no downloads) ---------- */
+function cvs(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
+function tex(canvas, rx, ry, srgb){
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx||1, ry||1);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if (srgb !== false) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function noiseFill(ctx, w, h, amt, alpha){
+  const img = ctx.getImageData(0,0,w,h), d = img.data;
+  for (let i=0;i<d.length;i+=4){
+    const n = (Math.random()-0.5)*amt;
+    d[i]+=n; d[i+1]+=n; d[i+2]+=n;
+  }
+  ctx.putImageData(img,0,0);
+  if (alpha){ for(let i=0;i<40;i++){ ctx.fillStyle='rgba(0,0,0,'+(Math.random()*alpha)+')';
+    ctx.fillRect(Math.random()*w, Math.random()*h, Math.random()*w*0.4, Math.random()*6+1); } }
+}
+function wallTexture(){
+  const w=1024,h=1024, c=cvs(w,h), x=c.getContext('2d');
+  x.fillStyle='#66686b'; x.fillRect(0,0,w,h);
+  // trowelled concrete blotches
+  for(let i=0;i<520;i++){
+    const r=40+Math.random()*220, g=Math.random()*0.5;
+    const grd=x.createRadialGradient(Math.random()*w,Math.random()*h,0,Math.random()*w,Math.random()*h,r);
+    grd.addColorStop(0,'rgba(255,255,255,'+(0.03+g*0.06)+')'); grd.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=grd; x.beginPath(); x.arc(Math.random()*w,Math.random()*h,r,0,7); x.fill();
+  }
+  noiseFill(x,w,h,26,0.16);
+  // vertical water streaks
+  for(let i=0;i<90;i++){
+    const sx=Math.random()*w, sw=2+Math.random()*16, sh=200+Math.random()*700;
+    const g=x.createLinearGradient(0,0,0,sh);
+    g.addColorStop(0,'rgba(20,18,16,.22)'); g.addColorStop(1,'rgba(20,18,16,0)');
+    x.fillStyle=g; x.fillRect(sx,Math.random()*h*0.4,sw,sh);
+  }
+  return c;
+}
+function floorTexture(){
+  const w=1024,h=1024, c=cvs(w,h), x=c.getContext('2d');
+  x.fillStyle='#4b4a48'; x.fillRect(0,0,w,h);
+  const tile=128;
+  for(let gy=0;gy<w/tile;gy++) for(let gx=0;gx<w/tile;gx++){
+    const v = 0.86+Math.random()*0.24;
+    x.fillStyle='rgba('+Math.round(72*v)+','+Math.round(70*v)+','+Math.round(67*v)+',1)';
+    x.fillRect(gx*tile+1.5, gy*tile+1.5, tile-3, tile-3);
+  }
+  // grout
+  x.strokeStyle='rgba(14,14,15,.85)'; x.lineWidth=3;
+  for(let i=0;i<=w/tile;i++){ x.beginPath(); x.moveTo(i*tile,0); x.lineTo(i*tile,h); x.stroke();
+    x.beginPath(); x.moveTo(0,i*tile); x.lineTo(w,i*tile); x.stroke(); }
+  noiseFill(x,w,h,18,0.1);
+  return c;
+}
+function doorTexture(){
+  const w=512,h=512, c=cvs(w,h), x=c.getContext('2d');
+  x.fillStyle='#3b3730'; x.fillRect(0,0,w,h);
+  x.strokeStyle='rgba(0,0,0,.55)'; x.lineWidth=8; x.strokeRect(24,24,w-48,h-48);
+  x.strokeStyle='rgba(255,255,255,.05)'; x.lineWidth=3; x.strokeRect(34,34,w-68,h-68);
+  noiseFill(x,w,h,20,0.12);
+  return c;
+}
+const TEX = {
+  wall: tex(wallTexture(), 3, 2),
+  floor: tex(floorTexture(), 2.2, 9),
+  door: tex(doorTexture(), 1, 1)
+};
+
+/* ---------- corridor ---------- */
+const HALL_W = 2.86, HALL_H = 2.82, HALL_NEAR = -1.35, HALL_FAR = -34;
+const CORR = new THREE.Group(); scene.add(CORR);
+
+const wallMat = new THREE.MeshStandardMaterial({ map:TEX.wall, roughness:0.94, metalness:0.0, color:0xa9a9ac });
+const ceilMat = new THREE.MeshStandardMaterial({ color:0x8d887e, roughness:0.98, metalness:0.0 });
+const trimMat = new THREE.MeshStandardMaterial({ color:0x1c1d1f, roughness:0.55, metalness:0.35 });
+
+// floor: real planar reflection, damped down by a wet scrim on top
+const reflector = new Reflector(new THREE.PlaneGeometry(HALL_W, HALL_NEAR-HALL_FAR), {
+  textureWidth: 320, textureHeight: 320, color: 0x1c2024
+});
+reflector.rotation.x = -Math.PI/2;
+reflector.position.set(0, 0.001, (HALL_NEAR+HALL_FAR)/2);
+CORR.add(reflector);
+
+const wetMat = new THREE.MeshStandardMaterial({
+  map:TEX.floor, transparent:true, opacity:0.70, roughness:0.22, metalness:0.05,
+  color:0x8f8a82, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1
+});
+const wet = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_NEAR-HALL_FAR), wetMat);
+wet.rotation.x = -Math.PI/2;
+wet.position.set(0, 0.004, (HALL_NEAR+HALL_FAR)/2);
+wet.receiveShadow = true;
+CORR.add(wet);
+
+// walls
+function wallSide(sign){
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(HALL_NEAR-HALL_FAR, HALL_H), wallMat);
+  m.rotation.y = sign * Math.PI/2;
+  m.position.set(sign*HALL_W/2, HALL_H/2, (HALL_NEAR+HALL_FAR)/2);
+  m.receiveShadow = true;
+  g.add(m);
+  // skirting
+  const sk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, HALL_NEAR-HALL_FAR), trimMat);
+  sk.position.set(sign*(HALL_W/2-0.025), 0.07, (HALL_NEAR+HALL_FAR)/2);
+  sk.receiveShadow = true;
+  g.add(sk);
+  return g;
+}
+CORR.add(wallSide(1), wallSide(-1));
+
+// ceiling
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_NEAR-HALL_FAR), ceilMat);
+ceil.rotation.x = Math.PI/2;
+ceil.position.set(0, HALL_H, (HALL_NEAR+HALL_FAR)/2);
+ceil.receiveShadow = true;
+CORR.add(ceil);
+
+// far end: a black wall you cannot see into
+const endMat = new THREE.MeshStandardMaterial({ color:0x0a0a0b, roughness:1 });
+const endWall = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_H), endMat);
+endWall.position.set(0, HALL_H/2, HALL_FAR);
+CORR.add(endWall);
+
+// apartment doors down both sides
+const doorMat = new THREE.MeshStandardMaterial({ map:TEX.door, roughness:0.7, metalness:0.1, color:0xa8a49c });
+const frameMat = new THREE.MeshStandardMaterial({ color:0x2a2620, roughness:0.6, metalness:0.25 });
+function addDoors(){
+  for (let z = -4.2; z > HALL_FAR + 2.4; z -= 3.6){
+    for (const s of [-1, 1]){
+      const grp = new THREE.Group();
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.12, 0.96), frameMat);
+      f.position.set(s*(HALL_W/2-0.03), 1.06, z);
+      const d = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.0, 0.86), doorMat);
+      d.position.set(s*(HALL_W/2-0.055), 1.02, z);
+      d.castShadow = false; d.receiveShadow = true;
+      // handle
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), new THREE.MeshStandardMaterial({color:0x8c7a55, roughness:0.35, metalness:0.85}));
+      h.position.set(s*(HALL_W/2-0.085), 1.02, z - 0.3);
+      grp.add(f, d, h);
+      CORR.add(grp);
+    }
+  }
+}
+addDoors();
+
+// ceiling fixture housings (three tubes down the hall)
+const housingMat = new THREE.MeshStandardMaterial({ color:0x3a3a38, roughness:0.5, metalness:0.5 });
+function housing(z){
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 1.32), housingMat);
+  box.position.set(0, HALL_H-0.045, z);
+  g.add(box);
+  CORR.add(g);
+}
+[-5.4, -9.4, -14.2, -20.5].forEach(housing);
+
+/* ---------- light: one failing fluorescent tube ---------- */
+const tubeMat = new THREE.MeshBasicMaterial({ color:0xdfe9ff });
+const tube = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.028, 1.16), tubeMat);
+tube.position.set(0, HALL_H-0.095, -9.4);
+CORR.add(tube);
+
+const tubeGlowMat = new THREE.MeshBasicMaterial({ color:0x223044, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending, depthWrite:false });
+const tubeGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.75), tubeGlowMat);
+tubeGlow.rotation.x = Math.PI/2;
+tubeGlow.position.set(0, HALL_H-0.10, -9.4);
+CORR.add(tubeGlow);
+
+const TUBE_BASE = 520.0;
+const tubeLight = new THREE.SpotLight(0xd7e6ff, TUBE_BASE, 34, 1.05, 0.85, 1.55);
+tubeLight.position.set(0, HALL_H-0.10, -9.4);
+tubeLight.target.position.set(0, 0, -9.4);
+tubeLight.castShadow = true;
+tubeLight.shadow.mapSize.set(2048, 2048);
+tubeLight.shadow.camera.near = 0.4;
+tubeLight.shadow.camera.far = 26;
+tubeLight.shadow.bias = -0.0009;
+tubeLight.shadow.normalBias = 0.02;
+tubeLight.shadow.radius = 2.2;
+CORR.add(tubeLight, tubeLight.target);
+
+// faint practicals further down, no shadows (dressing only)
+const farLights = [-14.2, -20.5].map(z => {
+  const l = new THREE.PointLight(0x9fb6d8, 9, 14, 1.8);
+  l.position.set(0, HALL_H-0.12, z);
+  CORR.add(l); return l;
+});
+const farTubes = [-5.4, -14.2, -20.5].map(z => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.026, 1.05), new THREE.MeshBasicMaterial({ color:0x0d1218 }));
+  m.position.set(0, HALL_H-0.095, z);
+  CORR.add(m); return m;
+});
+
+// ambient: almost nothing, so the tube does the work
+const amb = new THREE.AmbientLight(0x33405c, 0.16);
+scene.add(amb);
+// spill from the lift, so the visitor is not a pure silhouette
+const spill = new THREE.PointLight(0x9aa6b8, 26.0, 14, 1.75);
+spill.position.set(0, 2.2, 1.2);
+scene.add(spill);
+
+/* ---------- the lift ---------- */
+const LIFT = new THREE.Group(); scene.add(LIFT);
+const steelMat = new THREE.MeshStandardMaterial({ color:0x5c6066, roughness:0.34, metalness:0.92 });
+const panelMat = new THREE.MeshStandardMaterial({ color:0x6a6e73, roughness:0.28, metalness:0.95 });
+const darkMat  = new THREE.MeshStandardMaterial({ color:0x141518, roughness:0.55, metalness:0.3 });
+const innerWallMat = new THREE.MeshStandardMaterial({ color:0x6e6a62, roughness:0.72, metalness:0.25 });
+
+// interior shell (we are inside it)
+const LIFT_BACK = 3.3;
+const liftWallMat = new THREE.MeshStandardMaterial({ color:0x3f4246, roughness:0.62, metalness:0.45 });
+const backWall = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W+0.1, 2.5), liftWallMat);
+backWall.position.set(0, 1.25, LIFT_BACK); backWall.rotation.y = Math.PI;
+const sideA = new THREE.Mesh(new THREE.PlaneGeometry(LIFT_BACK, 2.5), liftWallMat);
+sideA.position.set(-HALL_W/2, 1.25, LIFT_BACK/2); sideA.rotation.y = Math.PI/2;
+const sideB = sideA.clone(); sideB.position.x = HALL_W/2; sideB.rotation.y = -Math.PI/2;
+const liftCeil = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W+0.1, LIFT_BACK), liftWallMat);
+liftCeil.position.set(0, 2.5, LIFT_BACK/2); liftCeil.rotation.x = Math.PI/2;
+const liftFloor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W+0.1, LIFT_BACK), new THREE.MeshStandardMaterial({ color:0x3a3833, roughness:0.45, metalness:0.3 }));
+liftFloor.position.set(0, 0.005, LIFT_BACK/2); liftFloor.rotation.x = -Math.PI/2;
+LIFT.add(backWall, sideA, sideB, liftCeil, liftFloor);
+
+// door frame: jambs + header
+const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.3, 0.22), steelMat);
+jambL.position.set(-(HALL_W/2)-0.06, 1.15, -0.06);
+const jambR = jambL.clone(); jambR.position.x = (HALL_W/2)+0.06;
+const header = new THREE.Mesh(new THREE.BoxGeometry(HALL_W+0.28, 0.30, 0.24), steelMat);
+header.position.set(0, 2.30, -0.06);
+const headerInner = new THREE.Mesh(new THREE.BoxGeometry(HALL_W, 0.10, 0.20), darkMat);
+headerInner.position.set(0, 2.18, -0.06);
+LIFT.add(jambL, jambR, header, headerInner);
+[jambL, jambR, header].forEach(m => { m.castShadow = false; m.receiveShadow = true; });
+
+// sliding doors
+const doorLeafMat = new THREE.MeshStandardMaterial({ color:0x7a7e84, roughness:0.30, metalness:0.94 });
+const leafGeo = new THREE.BoxGeometry((HALL_W/2)+0.02, 2.16, 0.055);
+const leafL = new THREE.Mesh(leafGeo, doorLeafMat);
+const leafR = new THREE.Mesh(leafGeo, doorLeafMat);
+leafL.position.set(-2.15, 1.08, -0.02);
+leafR.position.set( 2.15, 1.08, -0.02);
+LIFT.add(leafL, leafR);
+const DOOR_OPEN_X = 2.15, DOOR_CLOSED_X = (HALL_W/4)+0.02;
+
+// floor indicator above the doors
+function indicatorTexture(){
+  const c = cvs(256,96), x = c.getContext('2d');
+  x.fillStyle='#07080a'; x.fillRect(0,0,256,96);
+  x.strokeStyle='#1d2024'; x.lineWidth=6; x.strokeRect(3,3,250,90);
+  x.fillStyle='#ff7a2a'; x.font='600 62px ui-monospace, Menlo, monospace'; x.textAlign='center'; x.textBaseline='middle';
+  x.shadowColor='#ff5a10'; x.shadowBlur=18; x.fillText('7', 128, 52);
+  return c;
+}
+const indTex = new THREE.CanvasTexture(indicatorTexture());
+indTex.colorSpace = THREE.SRGBColorSpace;
+const indPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.05), darkMat);
+indPlate.position.set(0, 2.30, 0.085);
+const indFace = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.20), new THREE.MeshBasicMaterial({ map:indTex }));
+indFace.position.set(0, 2.30, 0.112);
+LIFT.add(indPlate, indFace);
+
+// button panel on the right wall, inside
+const panelPlate = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 0.30), panelMat);
+panelPlate.position.set(HALL_W/2-0.02, 1.22, 0.62);
+const panelFace = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.60), new THREE.MeshStandardMaterial({ color:0x9aa0a6, roughness:0.35, metalness:0.85 }));
+panelFace.rotation.y = -Math.PI/2;
+panelFace.position.set(HALL_W/2-0.036, 1.22, 0.62);
+LIFT.add(panelPlate, panelFace);
+const btnGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.014, 18);
+for (let i=0;i<7;i++){
+  const b = new THREE.Mesh(btnGeo, new THREE.MeshStandardMaterial({ color:0x2b2e31, roughness:0.4, metalness:0.6 }));
+  b.rotation.z = Math.PI/2;
+  b.position.set(HALL_W/2-0.045, 1.46 - i*0.072, 0.62);
+  LIFT.add(b);
+}
+const closeKey = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.016, 22), new THREE.MeshStandardMaterial({ color:0x3a2320, emissive:0x612014, emissiveIntensity:0.9, roughness:0.45, metalness:0.5 }));
+closeKey.rotation.z = Math.PI/2;
+closeKey.position.set(HALL_W/2-0.048, 1.02, 0.62);
+LIFT.add(closeKey);
+
+// lift's own dim ceiling light so the frame reads against the dark hall
+const liftLampMat = new THREE.MeshBasicMaterial({ color:0x6e7276 });
+const liftLamp = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.34), liftLampMat);
+liftLamp.position.set(0, 2.46, 1.1);
+LIFT.add(liftLamp);
+const liftLight = new THREE.PointLight(0xc3cddb, 3.8, 6.0, 1.7);
+liftLight.position.set(0, 2.36, 1.05);
+LIFT.add(liftLight);
+
+/* ---------- the visitor: primitives, no downloaded model ---------- */
+function makeVisitor(){
+  const g = new THREE.Group();
+  const coat  = new THREE.MeshStandardMaterial({ color:0x3c434c, roughness:0.84, metalness:0.04 });
+  const trous = new THREE.MeshStandardMaterial({ color:0x1a1c20, roughness:0.9,  metalness:0.02 });
+  const skin  = new THREE.MeshStandardMaterial({ color:0x8d6b56, roughness:0.72, metalness:0.0 });
+  const hair  = new THREE.MeshStandardMaterial({ color:0x14100e, roughness:0.85 });
+  const shoe  = new THREE.MeshStandardMaterial({ color:0x0e0f11, roughness:0.6 });
+
+  const hips = new THREE.Group(); hips.position.y = 0.92; g.add(hips);
+
+  // torso: tapered, shoulders wider than waist
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.34, 6, 14), coat);
+  torso.position.y = 0.30; torso.scale.set(1.34, 1.0, 0.78);
+  const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.165, 0.16, 6, 14), coat);
+  chest.position.y = 0.44; chest.scale.set(1.28, 1.0, 0.74);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.10, 10), skin);
+  neck.position.y = 0.585;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.118, 20, 16), skin);
+  head.position.y = 0.685; head.scale.set(0.94, 1.06, 0.98);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.123, 18, 14, 0, Math.PI*2, 0, Math.PI*0.62), hair);
+  cap.position.set(0, 0.695, -0.006);
+  // coat skirt, so the silhouette flares below the waist
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.44, 16, 1, true), coat);
+  skirt.position.y = 0.02; skirt.scale.set(1.2, 1, 0.82);
+  hips.add(torso, chest, neck, head, cap, skirt);
+
+  function limb(len, rad, mat){
+    const grp = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len, 5, 10), mat);
+    m.position.y = -len/2;
+    grp.add(m); grp.userData.mesh = m; grp.userData.len = len;
+    return grp;
+  }
+  const legs = [], arms = [];
+  for (const s of [-1, 1]){
+    const thigh = limb(0.40, 0.082, trous); thigh.position.set(s*0.093, 0.02, 0);
+    const knee  = new THREE.Group(); knee.position.y = -0.40;
+    const shin  = limb(0.40, 0.068, trous); shin.position.set(0, 0, 0);
+    const foot  = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.06, 0.235), shoe);
+    foot.position.set(0, -0.42, 0.055);
+    knee.add(shin, foot); thigh.add(knee);
+    hips.add(thigh);
+    legs.push({ thigh, knee, foot, side:s });
+
+    const upper = limb(0.29, 0.058, coat); upper.position.set(s*0.205, 0.50, 0);
+    const elbow = new THREE.Group(); elbow.position.y = -0.29;
+    const fore  = limb(0.27, 0.048, coat);
+    const hand  = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), skin);
+    hand.position.y = -0.30; hand.scale.set(0.8, 1.15, 0.7);
+    elbow.add(fore, hand); upper.add(elbow);
+    hips.add(upper);
+    arms.push({ upper, elbow, side:s });
+  }
+  g.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  g.userData = { hips, legs, arms, head, cap };
+  return g;
+}
+const visitor = makeVisitor();
+visitor.position.set(0, 0, -19.5);
+scene.add(visitor);
+
+const WALK_SPEED = 1.12, CYCLE_HZ = 1.62;
+const STOP_Z = -1.55;
+let walkPhase = 0;
+
+function animateWalk(dt){
+  const d = visitor.userData;
+  const moving = visitor.position.z < STOP_Z - 0.001;
+  if (moving){
+    visitor.position.z = Math.min(STOP_Z, visitor.position.z + WALK_SPEED*dt);
+    walkPhase += dt * CYCLE_HZ * Math.PI * 2;
+  }
+  const amp = moving ? 1 : Math.max(0, (d.walkAmp = (d.walkAmp ?? 1) - dt*2.4));
+  const p = walkPhase;
+  d.legs.forEach((L, i) => {
+    const ph = p + (i ? Math.PI : 0);
+    const swing = Math.sin(ph) * 0.62 * amp;
+    const bend  = Math.max(0, -Math.sin(ph - 0.55)) * 0.95 * amp;
+    L.thigh.rotation.x = swing;
+    L.knee.rotation.x  = -bend;
+    L.foot.rotation.x  = -swing*0.35 + bend*0.5;
+  });
+  d.arms.forEach((A, i) => {
+    const ph = p + (i ? 0 : Math.PI);
+    A.upper.rotation.x = Math.sin(ph) * 0.44 * amp;
+    A.upper.rotation.z = A.side * (0.10 + 0.03*amp);
+    A.elbow.rotation.x = -0.25 - Math.max(0, Math.sin(ph))*0.42*amp;
+  });
+  d.hips.position.y = 0.92 + Math.abs(Math.sin(p)) * 0.022 * amp;
+  d.hips.rotation.y = Math.sin(p) * 0.07 * amp;
+  d.hips.rotation.z = Math.sin(p*0.5) * 0.012 * amp;
+  d.head.rotation.y = -Math.sin(p*0.5) * 0.04 * amp + (moving?0:0.0);
+  d.cap.position.y = 0.695 + Math.abs(Math.sin(p))*0.004*amp;
+}
+
+/* ---------- the failing tube ---------- */
+let lvl = 1, fState = 'steady', fTimer = 2.0, strike = 0;
+const rnd = (a,b) => a + Math.random()*(b-a);
+
+function flickerStep(dt){
+  fTimer -= dt;
+  if (fState === 'steady'){
+    lvl += (1 - lvl) * Math.min(1, dt*6);
+    if (fTimer <= 0){ fState = 'stutter'; fTimer = rnd(0.5, 1.25); }
+  } else if (fState === 'stutter'){
+    lvl = Math.random() < 0.5 ? rnd(0.0, 0.18) : rnd(0.75, 1.0);
+    if (fTimer <= 0){ fState = 'die'; fTimer = rnd(0.42, 0.95); }
+  } else if (fState === 'die'){
+    lvl = Math.max(0, lvl - dt*9);
+    if (fTimer <= 0){ fState = 'strike'; fTimer = rnd(0.55, 1.0); strike = 0; }
+  } else if (fState === 'strike'){
+    strike += dt;
+    lvl = (Math.floor(strike*13) % 3 === 0) ? rnd(0.5, 1.0) : rnd(0.0, 0.12);
+    if (fTimer <= 0){ fState = 'steady'; fTimer = rnd(2.4, 5.0); }
+  }
+  applyLight(lvl);
+}
+function applyLight(v){
+  tubeLight.intensity = TUBE_BASE * v * v;
+  tubeMat.color.setRGB(0.85*v + 0.02, 0.92*v + 0.02, 1.0*v + 0.03);
+  tubeGlowMat.opacity = 0.06 + 0.44*v;
+  farLights.forEach((l,i) => { l.intensity = (0.5 + 1.1*v) * (i ? 0.55 : 1); });
+}
+
+/* ---------- doors ---------- */
+let doorT = 0, closing = false;
+const btn = document.getElementById('closeBtn');
+btn.addEventListener('click', () => {
+  if (closing) return;
+  closing = true;
+  btn.classList.add('done');
+  closeKey.material.emissiveIntensity = 2.6;
+});
+function easeInOut(t){ return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2; }
+function doorsStep(dt){
+  if (!closing) return;
+  doorT = Math.min(1, doorT + dt/1.75);
+  const e = easeInOut(doorT);
+  const x = DOOR_OPEN_X + (DOOR_CLOSED_X - DOOR_OPEN_X) * e;
+  leafL.position.x = -x;
+  leafR.position.x =  x;
+}
+
+/* ---------- deterministic stills ---------- */
+if (SHOT === 'lit'){
+  lvl = 1; fState = 'hold'; applyLight(1);
+  visitor.position.z = -7.6; walkPhase = 2.1;
+  visitor.userData.walkAmp = 1; animateWalk(0);
+} else if (SHOT === 'flicker'){
+  lvl = 0.06; fState = 'hold'; applyLight(0.06);
+  visitor.position.z = -6.2; walkPhase = 1.2;
+  visitor.userData.walkAmp = 1; animateWalk(0);
+} else if (SHOT === 'visitor'){
+  lvl = 1; fState = 'hold'; applyLight(1);
+  visitor.position.z = -2.45; walkPhase = 3.9;
+  visitor.userData.walkAmp = 1; animateWalk(0);
+}
+
+/* ---------- loop ---------- */
+const clock = new THREE.Clock();
+let t = 0;
+function frame(){
+  const dt = Math.min(0.05, clock.getDelta());
+  if (!FREEZE){
+    t += dt;
+    if (fState !== 'hold') flickerStep(dt);
+    animateWalk(dt);
+    doorsStep(dt);
+    // handheld: very small, slow
+    camera.position.x = Math.sin(t*0.31)*0.006;
+    camera.position.y = 1.62 + Math.sin(t*0.47)*0.004;
+    camera.rotation.z = Math.sin(t*0.23)*0.0016;
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+function resize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', resize);
+resize();
+frame();
+</script>
+</body>
+</html>
