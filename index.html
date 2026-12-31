@@ -39,8 +39,9 @@ const P={num:[0.150,0.128,0.803,0.273], close:[0.163,0.786,0.803,0.907]};
 const PANE=[0.146,0.048,0.713,0.612];
 
 // ---------- timing (measured from the original) ----------
-const T={open:380,close:380,preMove:380,sealedMove:1350,arriveHold:590,latch:200,
-  closeLight:2600,countStep:1500,countStop:2200,walk:2700,stagger:220,exitGap:360};
+const T={open:1950,close:1450,preMove:380,sealedMove:1350,arriveHold:590,latch:200,
+  closeLight:2600,countStep:1500,countStop:2200,walk:2800,stagger:220,exitGap:360,
+  openSingle:1020,openHoldSingle:250,arriveHoldSingle:800,walkWrong:3350};
 
 // ---------- run ----------
 function seedRand(s){return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
@@ -82,11 +83,15 @@ function reset(seed){
 }
 function startArrival(){
   G.state='arrive';phaseStart=performance.now();G.arrived=performance.now();G.vis=[];
-  G.pending=(run.stops[run.idx]||{people:[]}).people.slice();
+  const ppl=(run.stops[run.idx]||{people:[]}).people||[];
+  G.pending=ppl.slice();
+  G.arriveHold=(ppl.length===1)?T.arriveHoldSingle:T.arriveHold;
+  G.single=(ppl.length===1);
   G.spawned=0;
 }
 function spawnVisitor(kind,face,turnAt,delay,body){
-  G.vis.push({kind:kind,face:face,turnAt:turnAt,u:0,done:false,boarding:0,spawnAt:(G.now||0)+delay,bounced:0,body:body||0});
+  const wk=(kind==='wrong')?T.walkWrong:T.walk;
+  G.vis.push({kind:kind,face:face,turnAt:turnAt,u:0,done:false,boarding:0,spawnAt:(G.now||0)+delay,bounced:0,body:body||0,walk:wk});
 }
 
 // ---------- draw helpers ----------
@@ -269,21 +274,25 @@ function update(now){
   const el=now-phaseStart;
   if(G.state==='arrive'){
     // doors shut, then open
-    if(el>T.arriveHold){
+    const hold=G.arriveHold!==undefined?G.arriveHold:T.arriveHold;
+    if(el>hold){
       G.state='open';phaseStart=now;G.doorOpen=0;
       const st=run.stops[run.idx];
-      (st.people||[]).forEach((p,i)=>spawnVisitor(p.kind,p.face,p.turnAt||0,120+i*T.stagger+Math.random()*300,p.body||0));
+      const ppl=st.people||[];
+      G.single=(ppl.length===1);
+      G.openHold=G.single?T.openHoldSingle:0;
+      G.openDur=G.single?T.openSingle:T.open;
+      ppl.forEach((p,i)=>spawnVisitor(p.kind,p.face,p.turnAt||0,120+i*T.stagger+Math.random()*300,p.body||0));
     }
   } else if(G.state==='open'){
-    const d=el/T.open;
-    G.doorOpen=d>=1?1:d;
-    if(G.doorOpen>=1)G.doorOpen=1;
+    const d=Math.max(0,Math.min(1,(el-(G.openHold||0))/(G.openDur||T.open)));
+    G.doorOpen=1-Math.pow(1-d,3);
     if(el>T.closeLight)G.litClose=true;
     // walk
     for(const v of G.vis){
       if(now<v.spawnAt)continue;
       if(v.done)continue;
-      v.u=Math.min(1,(now-v.spawnAt)/T.walk);
+      v.u=Math.min(1,(now-v.spawnAt)/(v.walk||T.walk));
       if(v.u>=1){
         if(v.kind==='wrong'){ G.state='dead'; G.floor=run.stops[run.idx].floor; return; }
         v.done=true;run.rescued=Math.min(15,run.rescued+1);
@@ -291,7 +300,7 @@ function update(now){
     }
   } else if(G.state==='closing'){
     const d=Math.max(0,Math.min(1,(el-T.preMove)/T.close));
-    G.doorOpen=el<T.preMove?1:1-d;
+    G.doorOpen=el<T.preMove?1:(G.single?Math.pow(1-d,2):1-d);
     // anyone still in the hall bounces
     for(const v of G.vis){ if(!v.done&&v.u>0.55&&v.bounced===0)v.bounced=1; }
     if(d>=1){
@@ -342,7 +351,7 @@ ready.then(()=>{
     // deterministic still: jump straight to a chosen state
     run=makeRun(4242);
     const want=Q.get('s')||'open';
-    if(Q.get('t')){run=makeRun(parseInt(Q.get('seed')||'4242',10));G.state='arrive';G.disp=50;G.floor=50;G.targetFloor=50;G.idx=-1;startArrival();}
+    if(Q.get('t')){run=makeRun(parseInt(Q.get('seed')||'4242',10));G.state='arrive';G.disp=50;G.floor=50;G.targetFloor=50;G.idx=-1;startArrival();phaseStart=0;G.now=0;}
     if(want==='open'){G.state='open';G.doorOpen=1;G.litClose=true;G.disp=48;G.floor=48;
       spawnVisitor('wrong',0,0.0,0,parseInt(Q.get('b')||'0',10));G.vis[0].u=0.42;}
     if(want==='turn'){G.state='open';G.doorOpen=1;G.litClose=true;G.disp=48;G.floor=48;
@@ -364,7 +373,7 @@ ready.then(()=>{
           c.save();c.setTransform(1,0,0,1,0,0);
           c.fillStyle='rgba(0,0,0,0.72)';c.fillRect(0,0,760,64);
           c.fillStyle='#7dff9a';c.font='600 26px monospace';c.textAlign='left';
-          c.fillText('state='+G.state+'  idx='+run.idx+'/'+(run.stops.length-1)+'  floor='+G.floor+'  disp='+G.disp+'  rescued='+run.rescued+'  vis='+G.vis.length,16,42);
+          c.fillText('state='+G.state+'  door='+G.doorOpen.toFixed(2)+'  idx='+run.idx+'/'+(run.stops.length-1)+'  disp='+G.disp+'  rescued='+run.rescued+'  vis='+G.vis.length,16,42);
           c.restore();
         }
         requestAnimationFrame(ffLoop);
