@@ -29,6 +29,15 @@
   #closeBtn:hover { border-color:#7d7e80; box-shadow:0 10px 30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px rgba(0,0,0,.6), 0 0 22px rgba(255,150,80,.14); }
   #closeBtn:active, #closeBtn.pressed { transform:translateY(2px) scale(.985); }
   #closeBtn.done { opacity:.5; pointer-events:none; }
+  #hud { position:fixed; z-index:8; left:max(20px,3vw); bottom:max(22px,4.2vh); color:#7f8b9c;
+    font-size:12px; letter-spacing:.22em; text-transform:uppercase; opacity:.85; user-select:none; }
+  #hud b { color:#e8e2d6; font-weight:600; letter-spacing:.1em; margin-left:.4em; }
+  #over { position:fixed; inset:0; z-index:20; display:none; flex-direction:column; align-items:center;
+    justify-content:flex-end; gap:12px; padding-bottom:16vh; background:linear-gradient(to bottom, rgba(0,0,0,.10) 30%, rgba(0,0,0,.55) 78%);
+    opacity:0; transition:opacity .8s ease; }
+  #over.show { display:flex; opacity:1; }
+  #over .big { color:#c2624f; font-size:clamp(14px,1.9vw,22px); letter-spacing:.34em; text-shadow:0 0 26px rgba(200,60,30,.55); }
+  #over .sub { color:#8d8578; font-size:11px; letter-spacing:.26em; }
   #err { position:fixed; inset:0; z-index:99; display:none; padding:24px; color:#ff8a7a;
     background:#0a0a0b; font-size:13px; line-height:1.5; white-space:pre-wrap; overflow:auto; }
   @media (max-width: 560px) { #closeBtn { width:88px; height:88px; right:16px; bottom:22px; } }
@@ -39,6 +48,8 @@
 <div id="vignette"></div>
 <div id="grain"></div>
 <button id="closeBtn" aria-label="Close the doors"><span class="ring"></span>CLOSE</button>
+<div id="hud">LET IN <b id="hudCount">0</b></div>
+<div id="over"><div class="big">THE FLOOR IS LOST</div><div class="sub" id="overSub"></div></div>
 <pre id="err"></pre>
 <script>
   window.addEventListener('error', function(e){ var el=document.getElementById('err');
@@ -263,7 +274,7 @@ CORR.add(tubeLight, tubeLight.target);
 
 // faint practicals further down, no shadows (dressing only)
 const farLights = [-14.2, -20.5].map(z => {
-  const l = new THREE.PointLight(0x9fb6d8, 9, 14, 1.8);
+  const l = new THREE.PointLight(0x9fb6d8, 26, 16, 1.8);
   l.position.set(0, HALL_H-0.12, z);
   CORR.add(l); return l;
 });
@@ -273,13 +284,19 @@ const farTubes = [-5.4, -14.2, -20.5].map(z => {
   CORR.add(m); return m;
 });
 
-// ambient: almost nothing, so the tube does the work
-const amb = new THREE.AmbientLight(0x33405c, 0.16);
+// base fill so the hall reads even when the tube is out
+const amb = new THREE.AmbientLight(0x3a4a68, 0.85);
 scene.add(amb);
+const hemi = new THREE.HemisphereLight(0x53688f, 0x14161a, 0.75);
+scene.add(hemi);
 // spill from the lift, so the visitor is not a pure silhouette
-const spill = new THREE.PointLight(0x9aa6b8, 16.0, 12, 1.8);
+const spill = new THREE.PointLight(0x9aa6b8, 26.0, 14, 1.8);
 spill.position.set(0, 2.2, 1.2);
 scene.add(spill);
+// low fill down the hall, keeps the far end readable without killing the pool
+const hallFill = new THREE.PointLight(0x6d7d99, 26.0, 26, 1.7);
+hallFill.position.set(0, 1.5, -13.0);
+scene.add(hallFill);
 
 /* ---------- the lift ---------- */
 const LIFT = new THREE.Group(); scene.add(LIFT);
@@ -293,9 +310,72 @@ const LIFT_BACK = 3.3;
 const liftWallMat = new THREE.MeshStandardMaterial({ color:0x3f4246, roughness:0.62, metalness:0.45 });
 const backWall = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W+0.1, 2.5), liftWallMat);
 backWall.position.set(0, 1.25, LIFT_BACK); backWall.rotation.y = Math.PI;
-const sideA = new THREE.Mesh(new THREE.PlaneGeometry(LIFT_BACK, 2.5), liftWallMat);
-sideA.position.set(-HALL_W/2, 1.25, LIFT_BACK/2); sideA.rotation.y = Math.PI/2;
-const sideB = sideA.clone(); sideB.position.x = HALL_W/2; sideB.rotation.y = -Math.PI/2;
+// lift sides: solid panel below and above a clear window, glass on both sides
+function cityTexture(){
+  const w=512,h=256, c=cvs(w,h), x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'#2a3d55'); g.addColorStop(0.55,'#182634'); g.addColorStop(1,'#0d141c');
+  x.fillStyle=g; x.fillRect(0,0,w,h);
+  for(let i=0;i<90;i++){
+    const bw=14+Math.random()*40, bh=30+Math.random()*110;
+    x.fillStyle='rgba(28,40,58,'+(0.5+Math.random()*0.5)+')';
+    x.fillRect(Math.random()*w, h-bh, bw, bh);
+  }
+  for(let i=0;i<520;i++){
+    const warm = Math.random() < 0.62;
+    x.fillStyle = warm ? 'rgba(255,206,140,'+(0.45+Math.random()*0.55)+')'
+                       : 'rgba(185,215,255,'+(0.35+Math.random()*0.5)+')';
+    x.fillRect(Math.random()*w, h*0.30+Math.random()*h*0.68, 2+Math.random()*3.2, 1.8+Math.random()*2.6);
+  }
+  return c;
+}
+const cityTex = new THREE.CanvasTexture(cityTexture());
+cityTex.colorSpace = THREE.SRGBColorSpace;
+const glassMat = new THREE.MeshPhysicalMaterial({ color:0x93a6bb, roughness:0.05, metalness:0.0,
+  transparent:true, opacity:0.14, side:THREE.DoubleSide, depthWrite:false });
+const winFrameMat = new THREE.MeshStandardMaterial({ color:0x4a4e53, roughness:0.35, metalness:0.9 });
+const WIN_Z0 = 0.30, WIN_Z1 = 2.95, WIN_Y0 = 0.92, WIN_Y1 = 2.08;
+
+function buildLiftSide(sign){
+  const g = new THREE.Group();
+  const rotY = sign * -Math.PI/2;
+  const X = sign * (HALL_W/2);
+  function panel(w, h, cz, cy){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), liftWallMat);
+    m.rotation.y = rotY; m.position.set(X, cy, cz);
+    g.add(m); return m;
+  }
+  panel(LIFT_BACK, WIN_Y0, LIFT_BACK/2, WIN_Y0/2);                       // below the window
+  panel(LIFT_BACK, 2.5-WIN_Y1, LIFT_BACK/2, (WIN_Y1+2.5)/2);             // above the window
+  panel(WIN_Z0, 2.5, WIN_Z0/2, 1.25);                                    // front pillar
+  panel(LIFT_BACK-WIN_Z1, 2.5, (WIN_Z1+LIFT_BACK)/2, 1.25);              // back pillar
+
+  // glass
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(WIN_Z1-WIN_Z0, WIN_Y1-WIN_Y0), glassMat);
+  glass.rotation.y = rotY;
+  glass.position.set(sign*(HALL_W/2 - 0.012), (WIN_Y0+WIN_Y1)/2, (WIN_Z0+WIN_Z1)/2);
+  g.add(glass);
+
+  // frame: sill, head, jambs, mullion
+  const bar = (w,h,d,px,py,pz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(d, h, w), winFrameMat);
+    m.position.set(px, py, pz); g.add(m);
+  };
+  const fx = sign*(HALL_W/2 - 0.02);
+  bar(WIN_Z1-WIN_Z0+0.08, 0.05, 0.05, fx, WIN_Y0, (WIN_Z0+WIN_Z1)/2);
+  bar(WIN_Z1-WIN_Z0+0.08, 0.05, 0.05, fx, WIN_Y1, (WIN_Z0+WIN_Z1)/2);
+  bar(0.06, WIN_Y1-WIN_Y0, 0.05, fx, (WIN_Y0+WIN_Y1)/2, WIN_Z0);
+  bar(0.06, WIN_Y1-WIN_Y0, 0.05, fx, (WIN_Y0+WIN_Y1)/2, WIN_Z1);
+  bar(0.05, WIN_Y1-WIN_Y0, 0.045, fx, (WIN_Y0+WIN_Y1)/2, (WIN_Z0+WIN_Z1)/2);
+
+  // the night outside
+  const city = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), new THREE.MeshBasicMaterial({ map:cityTex, fog:false }));
+  city.rotation.y = rotY;
+  city.position.set(sign*(HALL_W/2 + 2.2), 1.7, (WIN_Z0+WIN_Z1)/2);
+  g.add(city);
+  return g;
+}
+const sideA = buildLiftSide(-1), sideB = buildLiftSide(1);
 const liftCeil = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W+0.1, LIFT_BACK), liftWallMat);
 liftCeil.position.set(0, 2.5, LIFT_BACK/2); liftCeil.rotation.x = Math.PI/2;
 const liftFloor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W+0.1, LIFT_BACK), new THREE.MeshStandardMaterial({ color:0x3a3833, roughness:0.45, metalness:0.3 }));
@@ -324,19 +404,26 @@ LIFT.add(leafL, leafR);
 const DOOR_OPEN_X = 2.15, DOOR_CLOSED_X = (HALL_W/4)+0.02;
 
 // floor indicator above the doors
-function indicatorTexture(){
-  const c = cvs(256,96), x = c.getContext('2d');
+const indCanvas = cvs(256,96), indCtx = indCanvas.getContext('2d');
+function drawIndicator(floor, dir){
+  const x = indCtx;
+  x.clearRect(0,0,256,96);
   x.fillStyle='#07080a'; x.fillRect(0,0,256,96);
   x.strokeStyle='#1d2024'; x.lineWidth=6; x.strokeRect(3,3,250,90);
   x.fillStyle='#ff7a2a'; x.font='600 62px ui-monospace, Menlo, monospace'; x.textAlign='center'; x.textBaseline='middle';
-  x.shadowColor='#ff5a10'; x.shadowBlur=18; x.fillText('7', 128, 52);
-  return c;
+  x.shadowColor='#ff5a10'; x.shadowBlur=18;
+  x.fillText(String(floor), 128, 52);
+  x.shadowBlur = 10;
+  x.font='600 30px ui-monospace, Menlo, monospace';
+  if (dir) x.fillText(dir > 0 ? '\u25B2' : '\u25BC', 214, 54);
+  indTex.needsUpdate = true;
 }
-const indTex = new THREE.CanvasTexture(indicatorTexture());
+const indTex = new THREE.CanvasTexture(indCanvas);
 indTex.colorSpace = THREE.SRGBColorSpace;
 const indPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.05), darkMat);
 indPlate.position.set(0, 2.30, 0.085);
 const indFace = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.20), new THREE.MeshBasicMaterial({ map:indTex }));
+drawIndicator(7, 0);
 indFace.position.set(0, 2.30, 0.112);
 LIFT.add(indPlate, indFace);
 
@@ -360,11 +447,11 @@ closeKey.position.set(HALL_W/2-0.048, 1.02, 0.62);
 LIFT.add(closeKey);
 
 // lift's own dim ceiling light so the frame reads against the dark hall
-const liftLampMat = new THREE.MeshBasicMaterial({ color:0x6e7276 });
-const liftLamp = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.34), liftLampMat);
+const liftLampMat = new THREE.MeshBasicMaterial({ color:0x4b4f54 });
+const liftLamp = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.04, 0.28), liftLampMat);
 liftLamp.position.set(0, 2.46, 1.1);
 LIFT.add(liftLamp);
-const liftLight = new THREE.PointLight(0xc3cddb, 3.8, 6.0, 1.7);
+const liftLight = new THREE.PointLight(0xc3cddb, 2.6, 6.0, 1.7);
 liftLight.position.set(0, 2.36, 1.05);
 LIFT.add(liftLight);
 
@@ -373,7 +460,7 @@ function makeVisitor(){
   const g = new THREE.Group();
   const coat  = new THREE.MeshStandardMaterial({ color:0x3c434c, roughness:0.84, metalness:0.04 });
   const trous = new THREE.MeshStandardMaterial({ color:0x1a1c20, roughness:0.9,  metalness:0.02 });
-  const skin  = new THREE.MeshStandardMaterial({ color:0x8d6b56, roughness:0.72, metalness:0.0 });
+  const skin  = new THREE.MeshStandardMaterial({ color:0x8a6552, roughness:0.68, metalness:0.0 });
   const hair  = new THREE.MeshStandardMaterial({ color:0x14100e, roughness:0.85 });
   const shoe  = new THREE.MeshStandardMaterial({ color:0x0e0f11, roughness:0.6 });
 
@@ -381,19 +468,35 @@ function makeVisitor(){
 
   // torso: tapered, shoulders wider than waist
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.34, 6, 14), coat);
-  torso.position.y = 0.30; torso.scale.set(1.34, 1.0, 0.78);
+  torso.position.y = 0.30; torso.scale.set(1.16, 1.0, 0.74);
   const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.165, 0.16, 6, 14), coat);
-  chest.position.y = 0.44; chest.scale.set(1.28, 1.0, 0.74);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.10, 10), skin);
+  chest.position.y = 0.44; chest.scale.set(1.14, 1.0, 0.70);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.11, 10), skin);
   neck.position.y = 0.585;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.075, 14, 1, true), coat);
+  collar.position.y = 0.545;
+  const dL = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), coat);
+  dL.position.set(-0.185, 0.495, 0); dL.scale.set(0.9, 0.8, 0.95);
+  const dR = dL.clone(); dR.position.x = 0.185;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.118, 20, 16), skin);
   head.position.y = 0.685; head.scale.set(0.94, 1.06, 0.98);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.123, 18, 14, 0, Math.PI*2, 0, Math.PI*0.62), hair);
-  cap.position.set(0, 0.695, -0.006);
+  cap.position.set(0, 0.700, -0.012); cap.scale.set(1.0, 1.0, 1.0);
   // coat skirt, so the silhouette flares below the waist
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.44, 16, 1, true), coat);
-  skirt.position.y = 0.02; skirt.scale.set(1.2, 1, 0.82);
-  hips.add(torso, chest, neck, head, cap, skirt);
+  skirt.position.y = 0.02; skirt.scale.set(1.04, 1, 0.78);
+  // face: what makes a head read as a person rather than a ball
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.055, 8), skin);
+  nose.rotation.x = Math.PI*0.5; nose.position.set(0, 0.678, 0.104);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.016, 0.028), hair);
+  brow.position.set(0, 0.712, 0.096);
+  const eyeMat = new THREE.MeshStandardMaterial({ color:0x0d0b0a, roughness:0.35 });
+  const eL = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), eyeMat);
+  eL.position.set(-0.038, 0.700, 0.098); eL.scale.set(1, 0.7, 0.5);
+  const eR = eL.clone(); eR.position.x = 0.038;
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 12), skin);
+  jaw.position.set(0, 0.648, 0.012); jaw.scale.set(0.92, 0.72, 0.95);
+  hips.add(torso, chest, neck, collar, dL, dR, head, cap, skirt, nose, jaw);
 
   function limb(len, rad, mat){
     const grp = new THREE.Group();
@@ -407,23 +510,25 @@ function makeVisitor(){
     const thigh = limb(0.40, 0.082, trous); thigh.position.set(s*0.093, 0.02, 0);
     const knee  = new THREE.Group(); knee.position.y = -0.40;
     const shin  = limb(0.40, 0.068, trous); shin.position.set(0, 0, 0);
-    const foot  = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.06, 0.235), shoe);
-    foot.position.set(0, -0.42, 0.055);
-    knee.add(shin, foot); thigh.add(knee);
+    const foot  = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.055, 0.225), shoe);
+    foot.position.set(0, -0.415, 0.055);
+    const heel  = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.038, 0.075), shoe);
+    heel.position.set(0, -0.428, -0.032);
+    knee.add(shin, foot, heel); thigh.add(knee);
     hips.add(thigh);
     legs.push({ thigh, knee, foot, side:s });
 
-    const upper = limb(0.29, 0.058, coat); upper.position.set(s*0.205, 0.50, 0);
+    const upper = limb(0.29, 0.055, coat); upper.position.set(s*0.19, 0.50, 0);
     const elbow = new THREE.Group(); elbow.position.y = -0.29;
     const fore  = limb(0.27, 0.048, coat);
-    const hand  = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), skin);
+    const hand  = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 8), skin);
     hand.position.y = -0.30; hand.scale.set(0.8, 1.15, 0.7);
     elbow.add(fore, hand); upper.add(elbow);
     hips.add(upper);
     arms.push({ upper, elbow, side:s });
   }
   g.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
-  g.userData = { hips, legs, arms, head, cap };
+  g.userData = { hips, legs, arms, head, cap, chest, coatMat: coat };
   return g;
 }
 const visitor = makeVisitor();
@@ -434,33 +539,114 @@ const WALK_SPEED = 1.12, CYCLE_HZ = 1.62;
 const STOP_Z = -1.55;
 let walkPhase = 0;
 
+/* ---------- the loop: who is coming, and what letting them in does ---------- */
+const hudCount = document.getElementById('hudCount');
+const overEl = document.getElementById('over');
+const overSub = document.getElementById('overSub');
+let visType = 'human', visState = 'approach', visWait = 0, score = 0, runOver = false;
+const VIS_START = -19.5, ENTER_Z = 1.6, BLOCK_Z = -1.85, LEAVE_Z = -13, HUMAN_HOLD = -5.6;
+const QUEUE = ['human','human','human','monster','human','human','monster','human'];
+let queueIdx = 0;
+
+function spawnVisitor(type){
+  visType = type; visState = 'approach'; visWait = 0;
+  visitor.position.set(type === 'monster' ? 0.18 : 0, 0, VIS_START);
+  visitor.visible = true;
+  visitor.userData.walkAmp = 1;
+  visitor.userData.coatMat.color.setHex(type === 'monster' ? 0x1b1f24 : 0x3c434c);
+  visitor.userData.head.rotation.z = type === 'monster' ? 0.15 : 0;
+  visitor.userData.hips.rotation.z = type === 'monster' ? -0.03 : 0;
+}
+function nextType(){ const ty = QUEUE[queueIdx % QUEUE.length]; queueIdx++; return ty; }
+function endRun(){
+  runOver = true;
+  overEl.querySelector('.big').textContent = 'YOU LET IT IN';
+  overSub.textContent = 'LET IN ' + score;
+  overEl.classList.add('show');
+}
+const NEEDED = 5;
+let groundFloor = false;
+function groundReveal(){
+  groundFloor = true; runOver = true;
+  visitor.visible = false;
+  // they are simply standing there
+  const spots = [[-2.3,-0.85],[-2.9,0.7],[-3.6,-0.15],[-4.4,0.9],[-5.1,-0.95],[-5.9,0.2],[-6.8,-0.75],[-7.9,0.85],[-9.2,-0.3],[-10.8,0.6],[-12.4,-0.9],[-14.2,0.25]];
+  spots.forEach(([z,x],i) => {
+    const m = visitor.clone(true);
+    m.visible = true;
+    m.position.set(x, 0, z);
+    m.rotation.y = Math.PI + (i%2 ? 0.18 : -0.14);
+    m.userData = Object.assign({}, visitor.userData, { walkAmp: 0 });
+    m.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x3c434c) o.material = o.material.clone(), o.material.color.setHex(0x2a2f36); });
+    scene.add(m);
+  });
+  overEl.querySelector('.big').textContent = 'THEY ARE ALL STILL HERE';
+  overSub.textContent = 'SAVED ' + score + ' OF ' + NEEDED;
+  overEl.classList.add('show');
+}
+function updateVisitor(dt){
+  if (runOver) return;
+  if (visState === 'approach'){
+    const spd = WALK_SPEED * (visType === 'monster' ? 0.88 + 0.12*Math.sin(t*2.6) : 1);
+    visitor.position.z += spd*dt;
+    walkPhase += dt*CYCLE_HZ*Math.PI*2*(visType === 'monster' ? 0.8 : 1);
+    if (doorT > 0.6 && visitor.position.z > BLOCK_Z){ visState = 'blocked'; visWait = 0; }
+    else if (visType === 'human' && visitor.position.z >= HUMAN_HOLD){ visState = 'waiting'; visWait = 0; }
+    else if (visitor.position.z >= -1.5){ visState = 'entering'; }
+  } else if (visState === 'waiting'){
+    // a person waits to be let in. A monster never does.
+    visWait += dt;
+    if (doorT > 0.6){ visState = 'blocked'; visWait = 0; }
+    else if (visWait > 2.8) visState = 'entering';
+  } else if (visState === 'entering'){
+    visitor.position.z += WALK_SPEED*dt;
+    walkPhase += dt*CYCLE_HZ*Math.PI*2;
+    if (visitor.position.z >= ENTER_Z){
+      if (visType === 'monster'){ endRun(); }
+      else { score++; hudCount.textContent = String(score); visState = 'gone'; visWait = 0; visitor.visible = false; }
+    }
+  } else if (visState === 'blocked'){
+    visWait += dt;
+    if (visWait > 1.7) visState = 'leaving';
+  } else if (visState === 'leaving'){
+    visitor.position.z -= WALK_SPEED*0.95*dt;
+    walkPhase += dt*CYCLE_HZ*Math.PI*2;
+    if (visitor.position.z < LEAVE_Z){ visState = 'gone'; visitor.visible = false; visWait = 0; }
+  } else if (visState === 'gone'){
+    visWait += dt;
+  }
+}
+
 function animateWalk(dt){
   const d = visitor.userData;
-  const moving = visitor.position.z < STOP_Z - 0.001;
-  if (moving){
-    visitor.position.z = Math.min(STOP_Z, visitor.position.z + WALK_SPEED*dt);
-    walkPhase += dt * CYCLE_HZ * Math.PI * 2;
-  }
+  const moving = visState === 'approach' || visState === 'entering' || visState === 'leaving';
   const amp = moving ? 1 : Math.max(0, (d.walkAmp = (d.walkAmp ?? 1) - dt*2.4));
   const p = walkPhase;
   d.legs.forEach((L, i) => {
     const ph = p + (i ? Math.PI : 0);
-    const swing = Math.sin(ph) * 0.62 * amp;
-    const bend  = Math.max(0, -Math.sin(ph - 0.55)) * 0.95 * amp;
-    L.thigh.rotation.x = swing;
+    const sw = Math.sin(ph);
+    const swing = sw * 0.55 * amp;
+    // knee only bends on the way through, never hyperextends on the plant
+    const bend = Math.max(0, -Math.sin(ph - 0.45)) * 1.05 * amp;
+    L.thigh.rotation.x = swing - 0.04*amp;
     L.knee.rotation.x  = -bend;
-    L.foot.rotation.x  = -swing*0.35 + bend*0.5;
+    // heel strike, then roll over the toe
+    const stance = Math.max(0, Math.sin(ph - 0.2));
+    L.foot.rotation.x = (-0.18*Math.max(0,sw) + 0.42*stance - 0.10) * amp;
+    L.foot.position.z = 0.0;
   });
   d.arms.forEach((A, i) => {
     const ph = p + (i ? 0 : Math.PI);
-    A.upper.rotation.x = Math.sin(ph) * 0.44 * amp;
-    A.upper.rotation.z = A.side * (0.10 + 0.03*amp);
-    A.elbow.rotation.x = -0.25 - Math.max(0, Math.sin(ph))*0.42*amp;
+    A.upper.rotation.x = Math.sin(ph) * 0.40 * amp * (visType === 'monster' ? 0.18 : 1);
+    A.upper.rotation.z = A.side * (0.11 + 0.03*amp);
+    A.elbow.rotation.x = -0.32 - Math.max(0, Math.sin(ph))*0.55*amp;
   });
-  d.hips.position.y = 0.92 + Math.abs(Math.sin(p)) * 0.022 * amp;
-  d.hips.rotation.y = Math.sin(p) * 0.07 * amp;
-  d.hips.rotation.z = Math.sin(p*0.5) * 0.012 * amp;
-  d.head.rotation.y = -Math.sin(p*0.5) * 0.04 * amp + (moving?0:0.0);
+  d.hips.position.y = 0.92 + Math.abs(Math.sin(p)) * 0.024 * amp - 0.006*amp;
+  d.hips.rotation.y = Math.sin(p) * 0.075 * amp;
+  d.hips.rotation.z = Math.sin(p*0.5) * 0.014 * amp;
+  if (d.chest) d.chest.rotation.y = -Math.sin(p) * 0.10 * amp;
+  d.head.rotation.y = -Math.sin(p) * 0.05 * amp;
+  d.head.rotation.z = Math.sin(p*0.5) * 0.02 * amp;
   d.cap.position.y = 0.695 + Math.abs(Math.sin(p))*0.004*amp;
 }
 
@@ -490,26 +676,66 @@ function applyLight(v){
   tubeLight.intensity = TUBE_BASE * v * v;
   tubeMat.color.setRGB(0.85*v + 0.02, 0.92*v + 0.02, 1.0*v + 0.03);
   tubeGlowMat.opacity = 0.06 + 0.44*v;
-  farLights.forEach((l,i) => { l.intensity = (0.5 + 1.1*v) * (i ? 0.55 : 1); });
+  farLights.forEach((l,i) => { l.intensity = (3.0 + 16.0*v) * (i ? 0.55 : 1); });
 }
 
 /* ---------- doors ---------- */
 let doorT = 0, closing = false;
+let liftState = 'idle';        // idle -> closing -> waiting -> moving -> arrived
+let stateT = 0, floorLevel = 7, carY = 0, shakeAmt = 0;
 const btn = document.getElementById('closeBtn');
 btn.addEventListener('click', () => {
-  if (closing) return;
-  closing = true;
+  if (liftState !== 'idle') return;
+  liftState = 'closing'; closing = true; stateT = 0;
   btn.classList.add('done');
   closeKey.material.emissiveIntensity = 2.6;
 });
 function easeInOut(t){ return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2; }
-function doorsStep(dt){
-  if (!closing) return;
-  doorT = Math.min(1, doorT + dt/1.75);
-  const e = easeInOut(doorT);
+function setDoors(t){
+  doorT = t;
+  const e = easeInOut(t);
   const x = DOOR_OPEN_X + (DOOR_CLOSED_X - DOOR_OPEN_X) * e;
   leafL.position.x = -x;
   leafR.position.x =  x;
+}
+function doorsStep(dt){
+  if (liftState === 'closing'){
+    doorT = Math.min(1, doorT + dt/1.75);
+    setDoors(doorT);
+    if (doorT >= 1){ liftState = 'waiting'; stateT = 0; }   // count from fully closed
+  } else if (liftState === 'waiting'){
+    stateT += dt;
+    if (stateT >= 1.5){                                     // exactly 1.5 s after fully closed
+      liftState = 'moving'; stateT = 0;
+      drawIndicator(floorLevel, -1);
+      shakeAmt = 1;
+    }
+  } else if (liftState === 'arrived'){
+    stateT += dt;
+    if (stateT > 1.2 && (!runOver || groundFloor)){
+      liftState = 'opening'; stateT = 0;
+      btn.classList.remove('done');
+    }
+  } else if (liftState === 'opening'){
+    doorT = Math.max(0, doorT - dt/1.6);
+    setDoors(doorT);
+    if (doorT <= 0){
+      liftState = 'idle'; closing = false; stateT = 0;
+      if (floorLevel <= 0){ groundReveal(); }
+      else if (visState === 'gone') spawnVisitor(nextType());
+    }
+  } else if (liftState === 'moving'){
+    stateT += dt;
+    const k = Math.min(1, stateT/2.0);
+    carY = -0.055 * k;                                      // the car drops under you
+    if (k >= 1){
+      liftState = 'arrived'; stateT = 0; shakeAmt = 0;
+      floorLevel -= 1; carY = 0;
+      drawIndicator(floorLevel, 0);
+      shakeAmt = 0;
+    }
+  }
+
 }
 
 /* ---------- deterministic stills ---------- */
@@ -521,9 +747,29 @@ if (SHOT === 'lit'){
   lvl = 0.06; fState = 'hold'; applyLight(0.06);
   visitor.position.z = -6.2; walkPhase = 1.2;
   visitor.userData.walkAmp = 1; animateWalk(0);
+} else if (SHOT === 'closed'){
+  setDoors(1); closing = true; liftState = 'arrived';
+} else if (SHOT === 'lower'){
+  floorLevel = 6; drawIndicator(6, 0);
+  visitor.position.z = -5.4; walkPhase = 2.6;
+  visitor.userData.walkAmp = 1; animateWalk(0);
+} else if (SHOT === 'windows'){
+  camera.fov = 68; camera.position.set(0, 1.62, 3.05); camera.updateProjectionMatrix();
+  visitor.position.z = -9.0; walkPhase = 1.4;
+  visitor.userData.walkAmp = 1; animateWalk(0);
+} else if (SHOT === 'ground'){
+  floorLevel = 0; drawIndicator(0, 0); setDoors(0);
+  groundReveal();
+} else if (SHOT === 'monster'){
+  visitor.position.z = -5.0; walkPhase = 2.0;
+  visitor.userData.walkAmp = 1; visType = 'monster';
+  visitor.userData.coatMat.color.setHex(0x1b1f24);
+  visitor.userData.head.rotation.z = 0.15;
+  animateWalk(0);
 } else if (SHOT === 'visitor'){
   lvl = 1; fState = 'hold'; applyLight(1);
-  visitor.position.z = -2.45; walkPhase = 3.9;
+  camera.fov = 38; camera.updateProjectionMatrix();
+  visitor.position.z = -2.5; visitor.rotation.y = 0.26; walkPhase = 3.9;
   visitor.userData.walkAmp = 1; animateWalk(0);
 }
 
@@ -535,11 +781,13 @@ function frame(){
   if (!FREEZE){
     t += dt;
     if (fState !== 'hold') flickerStep(dt);
+    updateVisitor(dt);
     animateWalk(dt);
     doorsStep(dt);
     // handheld: very small, slow
-    camera.position.x = Math.sin(t*0.31)*0.006;
-    camera.position.y = 1.62 + Math.sin(t*0.47)*0.004;
+    const sh = (liftState === 'moving') ? 1 : shakeAmt;
+    camera.position.x = Math.sin(t*0.31)*0.006 + Math.sin(t*37)*0.0035*sh;
+    camera.position.y = 1.62 + carY + Math.sin(t*0.47)*0.004 + Math.sin(t*44)*0.004*sh;
     camera.rotation.z = Math.sin(t*0.23)*0.0016;
   }
   renderer.render(scene, camera);
